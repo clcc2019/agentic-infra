@@ -1,0 +1,93 @@
+# MCP Servers 可插拔配置
+#
+# 每个 MCP Server 声明为一个独立条目，Agent 启动时自动发现并连接。
+# 新增 MCP Server 只需在此文件添加条目，无需修改 Agent 代码。
+#
+# 字段说明：
+#   name:             唯一标识（用于代码引用和日志）
+#   url:              MCP Server 的 HTTP 端点地址
+#   description:      功能描述（会注入 Agent prompt，帮助 LLM 理解何时使用）
+#   enabled:          是否启用（false 则跳过连接）
+#   tags:             分类标签（用于 get_mcp_tools_by_tags 查询）
+#   trigger_keywords: 触发关键词（用于 get_tools_for_query 智能匹配）
+#   tool_name_prefix: 工具名前缀（避免不同 Server 工具名冲突）
+#   timeout:          请求超时秒数
+#   max_retries:      失败重试次数
+
+servers:
+  # ── 可观测性分析（已有） ──────────────────────────────────
+  - name: aianalysis
+    url: ${AIANALYSIS_MCP_URL:-http://localhost:8081/mcp}
+    description: 可观测性分析 — Prometheus 指标查询、Pod 状态分析、日志查询、告警管理、链路追踪
+    enabled: true
+    tags: [monitoring, logging, alerting, tracing, observability]
+    trigger_keywords:
+      - 指标
+      - 告警
+      - 日志
+      - Pod
+      - 节点
+      - 集群
+      - Ceph
+      - 数据库
+      - 域名
+      - SLA
+      - 巡检
+      - 追踪
+      - trace
+
+  # ── ArgoCD GitOps ──────────────────────────────────────
+  - name: argocd
+    url: ${ARGOCD_MCP_URL:-http://localhost:8082/mcp}
+    description: ArgoCD GitOps 管理 — 应用创建/同步/回滚、仓库管理、项目管理
+    enabled: true
+    tags: [deploy, gitops, argocd]
+    trigger_keywords:
+      - ArgoCD
+      - GitOps
+      - 同步
+      - 回滚
+      - 应用部署
+      - rollback
+      - sync
+
+  # ── K8s 部署操作 ───────────────────────────────────────
+  - name: deploy
+    url: ${DEPLOY_MCP_URL:-http://localhost:8083/mcp}
+    description: Kubernetes 部署操作 — Helm 安装/升级/回滚、kubectl 资源管理
+    enabled: true
+    tags: [deploy, helm, kubectl, kubernetes]
+    trigger_keywords:
+      - Helm
+      - 部署
+      - 安装
+      - 升级
+      - kubectl
+      - namespace
+      - ConfigMap
+      - Secret
+      - 扩缩容
+      - scale
+
+  # ── GitOps 仓库操作 ────────────────────────────────────
+  - name: gitops
+    url: ${GITOPS_MCP_URL:-http://localhost:8084/mcp}
+    description: GitOps 仓库操作 — Git 克隆/提交/推送、Helm values 更新、ArgoCD 清单生成
+    enabled: true
+    tags: [gitops, git, manifest]
+    trigger_keywords:
+      - Git
+      - 仓库
+      - 提交
+      - 推送
+      - values
+      - 清单
+      - manifest
+
+  # ── 示例：自定义 MCP Server（默认禁用） ─────────────────
+  # - name: custom-ops
+  #   url: http://localhost:8085/mcp
+  #   description: 自定义运维工具
+  #   enabled: false
+  #   tags: [custom]
+  #   trigger_keywords: [自定义, custom]

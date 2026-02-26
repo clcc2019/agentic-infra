@@ -76,6 +76,26 @@ class Settings(BaseSettings):
     audit_log_enabled: bool = True
     audit_log_path: str = "audit.log"
 
+    # Skills
+    enable_skills: bool = Field(
+        default=True,
+        description="启用 Skills 功能（按需加载运维知识，优化 token 使用）",
+    )
+    skills_extra_dirs: str = Field(
+        default="",
+        description="额外 Skills 目录路径（逗号分隔），默认已包含 agent-os/skills/ 和 ~/.cursor/skills/",
+    )
+
+    # MCP 可插拔配置
+    mcp_config_path: str = Field(
+        default="mcp_servers.yaml",
+        description="MCP Servers 声明式配置文件路径（YAML），支持相对路径和绝对路径",
+    )
+
+    @property
+    def extra_skills_dirs(self) -> list[str]:
+        return [d.strip() for d in self.skills_extra_dirs.split(",") if d.strip()]
+
     @property
     def is_postgres(self) -> bool:
         return self.database_url.startswith("postgresql")

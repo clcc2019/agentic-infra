@@ -8,39 +8,42 @@ from __future__ import annotations
 
 from agno.agent import Agent
 from agno.models.deepseek import DeepSeek
-from agno.tools.mcp import MCPTools
 
-LOGGING_INSTRUCTIONS = [
-    "你是一个专业的日志系统运维专家。",
-    "你的职责包括：",
-    "1. 使用 LogsQL 查询 VictoriaLogs 中的应用日志",
-    "2. 分析日志模式，识别错误趋势和异常",
-    "3. 管理日志采集配置（Vector/Fluent-bit）",
-    "4. 配置日志告警规则",
-    "5. 管理日志保留策略和存储优化",
-    "",
-    "日志查询技巧：",
-    "- 使用 _stream 过滤器缩小范围：{namespace=X, pod=Y}",
-    "- 使用关键词过滤：error, exception, panic, fatal",
-    "- 对长时间范围自动分段查询，避免超时",
-    "- 结合上下文日志（前后各 5-10 行）辅助分析",
-    "",
-    "始终以结构化方式呈现日志分析结果。",
-]
+from agent_os.prompts import PromptBuilder
+from agent_os.skills import is_skills_available
+from agent_os.skills.skill_tools import get_skill_tool_functions
+from agent_os.tools.mcp_registry import get_mcp_registry
+
+DOMAIN_SKILLS = ["logging-ops"]
+MCP_TAGS = ["logging", "tracing", "observability"]
 
 
 def create_logging_agent(
-    aianalysis_mcp: MCPTools,
     db=None,
     model=None,
+    enable_skills: bool = True,
 ) -> Agent:
+    registry = get_mcp_registry()
+    builder = PromptBuilder(role="logging")
+
+    mcp_tools = registry.get_mcp_tools_by_tags(MCP_TAGS)
+    if not mcp_tools:
+        mcp_tools = registry.get_all_mcp_tools()
+    all_tools: list = list(mcp_tools)
+
+    if enable_skills and is_skills_available():
+        builder.with_skills(DOMAIN_SKILLS)
+        all_tools.extend(get_skill_tool_functions())
+
+    instructions = builder.build()
+
     return Agent(
         agent_id="logging-agent",
         name="LoggingAgent",
         role="日志系统专家",
         model=model or DeepSeek(id="deepseek-chat"),
-        tools=[aianalysis_mcp],
-        instructions=LOGGING_INSTRUCTIONS,
+        tools=all_tools,
+        instructions=[instructions],
         db=db,
         add_datetime_to_context=True,
         add_history_to_context=True,

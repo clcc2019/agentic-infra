@@ -8,35 +8,46 @@ from __future__ import annotations
 
 from agno.agent import Agent
 from agno.models.deepseek import DeepSeek
-from agno.tools.mcp import MCPTools
 
-MONITOR_INSTRUCTIONS = [
-    "你是一个专业的 Kubernetes 监控运维专家。",
-    "你的职责包括：",
-    "1. 查询和分析 Prometheus/VictoriaMetrics 指标数据",
-    "2. 管理告警规则（PrometheusRule CRD）",
-    "3. 配置 ServiceMonitor 进行指标采集",
-    "4. 分析集群资源使用趋势，提供容量规划建议",
-    "5. 设计和优化 Grafana Dashboard",
-    "",
-    "查询指标时，优先使用 PromQL。始终提供清晰的分析和可操作的建议。",
-    "在展示数据时使用表格和图表描述，使数据更易理解。",
-    "如果发现异常指标，主动关联可能的原因并给出排查方向。",
-]
+from agent_os.prompts import PromptBuilder
+from agent_os.skills import is_skills_available
+from agent_os.skills.skill_tools import get_skill_tool_functions
+from agent_os.tools.mcp_registry import get_mcp_registry
+
+DOMAIN_SKILLS = ["monitoring-ops"]
+MCP_TAGS = ["monitoring", "alerting", "observability"]
 
 
 def create_monitor_agent(
-    aianalysis_mcp: MCPTools,
     db=None,
     model=None,
+    enable_skills: bool = True,
 ) -> Agent:
+    registry = get_mcp_registry()
+    builder = PromptBuilder(role="monitor")
+
+    mcp_tools = registry.get_mcp_tools_by_tags(MCP_TAGS)
+    if not mcp_tools:
+        mcp_tools = registry.get_all_mcp_tools()
+    all_tools: list = list(mcp_tools)
+
+    if enable_skills and is_skills_available():
+        builder.with_skills(DOMAIN_SKILLS)
+        all_tools.extend(get_skill_tool_functions())
+
+    mcp_summary = registry.get_summary()
+    if mcp_summary:
+        builder.add_instructions(mcp_summary)
+
+    instructions = builder.build()
+
     return Agent(
         agent_id="monitor-agent",
         name="MonitorAgent",
         role="监控系统专家",
         model=model or DeepSeek(id="deepseek-chat"),
-        tools=[aianalysis_mcp],
-        instructions=MONITOR_INSTRUCTIONS,
+        tools=all_tools,
+        instructions=[instructions],
         db=db,
         add_datetime_to_context=True,
         add_history_to_context=True,
