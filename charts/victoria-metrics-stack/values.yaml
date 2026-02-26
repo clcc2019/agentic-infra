@@ -1,0 +1,187 @@
+# =============================================================================
+# VictoriaMetrics K8s Stack - Helm Chart 参数模板
+# =============================================================================
+# 基于官方 victoria-metrics-k8s-stack 图表
+# 参考: https://github.com/VictoriaMetrics/helm-charts/tree/master/charts/victoria-metrics-k8s-stack
+#
+# [Agent 必填区] - AI Agent 需根据用户需求填写以下标记的配置项
+# =============================================================================
+
+global:
+  # 集群标签，用于仪表板和告警规则分组
+  clusterLabel: cluster
+  cluster:
+    dnsDomain: cluster.local
+
+# -----------------------------------------------------------------------------
+# [Agent 必填] 存储模式选择：VMSingle (单节点) 或 VMCluster (集群)
+# -----------------------------------------------------------------------------
+# VMSingle: 适合中小规模，单点部署，配置简单
+# VMCluster: 适合大规模生产，高可用，需要多节点
+# -----------------------------------------------------------------------------
+
+# VMSingle 配置 (单节点模式)
+vmsingle:
+  enabled: true
+  labels: {}
+  annotations: {}
+  spec:
+    port: "8428"
+    # [Agent 必填] 数据保留周期: h(时) d(天) w(周) y(年)，无单位默认为月
+    # 示例: "7d"=7天, "1"=1月, "90d"=90天
+    retentionPeriod: "30d"
+    replicaCount: 1
+    extraArgs: {}
+    # [Agent 必填] 存储配置
+    storage:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          # small: 20Gi | medium: 50Gi | large: 100Gi+
+          storage: 50Gi
+      # [Agent 可选] 指定 StorageClass，空则使用默认
+      # storageClassName: ""
+    # [Agent 可选] Ingress 配置
+    ingress:
+      enabled: false
+      hosts: []
+      tls: []
+
+# VMCluster 配置 (集群模式) - 当 vmsingle.enabled=false 时使用
+vmcluster:
+  enabled: false
+  labels: {}
+  annotations: {}
+  spec:
+    retentionPeriod: "30d"
+    replicationFactor: 2
+    vmstorage:
+      replicaCount: 2
+      storageDataPath: /vm-data
+      storage:
+        volumeClaimTemplate:
+          spec:
+            resources:
+              requests:
+                storage: 50Gi
+            # storageClassName: ""
+      resources: {}
+      # medium 示例:
+      # resources:
+      #   limits: { cpu: "2", memory: 4Gi }
+      #   requests: { cpu: "1", memory: 2Gi }
+    vmselect:
+      enabled: true
+      port: "8481"
+      replicaCount: 2
+      cacheMountPath: /select-cache
+      storage:
+        volumeClaimTemplate:
+          spec:
+            resources:
+              requests:
+                storage: 5Gi
+      resources: {}
+    vminsert:
+      enabled: true
+      port: "8480"
+      replicaCount: 2
+      resources: {}
+
+# -----------------------------------------------------------------------------
+# VMAgent - 指标采集与 remote_write
+# -----------------------------------------------------------------------------
+# VMAgent 从各 scrape 目标采集指标，通过 remote_write 发送到 VMSingle/VMCluster
+vmagent:
+  enabled: true
+  spec:
+    selectAllByDefault: true
+    # [Agent 必填] remote_write 目标 - 通常指向本 Stack 的 VMSingle/VMInsert
+    remoteWrite:
+      - url: "http://vmsingle-vmsingle.monitoring.svc:8428/api/v1/write"
+      # VMCluster 示例:
+      # - url: "http://vminsert-vmcluster.monitoring.svc:8480/insert/0/prometheus/api/v1/write"
+    # [Agent 可选] 资源限制
+    resources: {}
+    # medium 示例:
+    # resources:
+    #   limits: { cpu: "1", memory: 512Mi }
+    #   requests: { cpu: 200m, memory: 256Mi }
+
+# -----------------------------------------------------------------------------
+# VMAlert - 告警
+# -----------------------------------------------------------------------------
+vmalert:
+  enabled: true
+  spec:
+    # [Agent 必填] 告警规则数据源 (VMSelect 或 VMSingle)
+    datasource:
+      url: "http://vmsingle-vmsingle.monitoring.svc:8428/select/0/prometheus"
+    # VMCluster 示例:
+    # url: "http://vmselect-vmcluster.monitoring.svc:8481/select/0/prometheus"
+    notifier:
+      alertmanager:
+        url: "http://alertmanager-operated.monitoring.svc:9093"
+    # [Agent 可选] 资源限制
+    resources: {}
+    # 评估间隔
+    evaluationInterval: "15s"
+
+# -----------------------------------------------------------------------------
+# Grafana - 可视化与预配置数据源
+# -----------------------------------------------------------------------------
+grafana:
+  enabled: true
+  # [Agent 可选] 管理员密码 (或使用 existingSecret)
+  adminPassword: ""
+  # admin:
+  #   existingSecret: grafana-admin
+  #   secretKey: admin-password
+  grafana.ini:
+    server:
+      root_url: "%(protocol)s://%(domain)s/"
+  # [Agent 必填] 数据源 - 通常自动配置，可覆盖
+  defaultDataSources: {}
+  # 预配置 VictoriaMetrics 数据源示例 (若需自定义):
+  # additionalDataSources: []
+  ingress:
+    enabled: false
+    # [Agent 必填] 生产环境需配置 Ingress
+    # ingressClassName: nginx
+    # hosts: [grafana.example.com]
+    # tls: []
+  # [Agent 可选] 资源限制
+  resources: {}
+  # persistence:
+  #   enabled: true
+  #   size: 10Gi
+
+# -----------------------------------------------------------------------------
+# VictoriaMetrics Operator - CRD 和控制器
+# -----------------------------------------------------------------------------
+victoria-metrics-operator:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+  operator:
+    disable_prometheus_converter: false
+
+# -----------------------------------------------------------------------------
+# 默认仪表板与告警规则
+# -----------------------------------------------------------------------------
+defaultDashboards:
+  enabled: true
+  defaultTimezone: utc
+
+defaultRules:
+  create: true
+  runbookUrl: https://runbooks.prometheus-operator.dev/runbooks
+
+# =============================================================================
+#  sizing 示例 (作为注释参考)
+# =============================================================================
+# small:  < 50 节点, retention 7d,  vmsingle 20Gi
+# medium: 50-200 节点, retention 30d, vmsingle 50Gi 或 vmcluster
+# large:  > 200 节点, vmcluster, retention 90d, 多副本
+# =============================================================================

@@ -1,0 +1,207 @@
+# =============================================================================
+# ArgoCD - GitOps 持续交付
+# =============================================================================
+# 参考: https://github.com/argoproj/argo-helm/tree/main/charts/argo-cd
+#
+# [Agent 必填区] - AI Agent 需根据用户需求填写以下配置项
+# =============================================================================
+
+nameOverride: argocd
+fullnameOverride: ""
+namespaceOverride: ""
+
+# -----------------------------------------------------------------------------
+# 全局配置
+# -----------------------------------------------------------------------------
+global:
+  # [Agent 必填] 访问域名，用于 Ingress、证书、SSO、通知等
+  domain: argocd.example.com
+  image:
+    repository: quay.io/argoproj/argocd
+    tag: ""
+    imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  nodeSelector:
+    kubernetes.io/os: linux
+  tolerations: []
+  affinity:
+    podAntiAffinity: soft
+
+# -----------------------------------------------------------------------------
+# [Agent 必填] Server - Ingress 与 HA
+# -----------------------------------------------------------------------------
+server:
+  # [Agent 可选] HA 模式：增加副本数
+  replicas: 1
+  # HA 示例: replicas: 3
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 3
+  # [Agent 必填] Ingress 配置
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hostname: argocd.example.com
+    # [Agent 必填] 替换为实际域名
+    # extraHostnames: []
+    # TLS 配置 (cert-manager 或手动 secret)
+    tls:
+      enabled: true
+    # 若使用 cert-manager:
+    # annotations:
+    #   cert-manager.io/cluster-issuer: letsencrypt-prod
+    annotations: {}
+    # nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # nginx.ingress.kubernetes.io/ssl-passthrough: "true"
+  service:
+    type: ClusterIP
+  # [Agent 可选] 资源限制
+  resources: {}
+  # medium 示例:
+  # resources:
+  #   limits: { cpu: 500m, memory: 512Mi }
+  #   requests: { cpu: 100m, memory: 128Mi }
+  # [Agent 可选] 启动时自动打开 Insecure 模式 (仅开发)
+  # extraArgs:
+  #   - --insecure
+
+# -----------------------------------------------------------------------------
+# [Agent 必填] SSO / OIDC 配置
+# -----------------------------------------------------------------------------
+# 二选一: Dex (多 IdP) 或 原生 OIDC
+# -----------------------------------------------------------------------------
+
+# Dex - 多 IdP 聚合 (GitHub、GitLab、LDAP 等)
+dex:
+  enabled: false
+  # 启用后需在 configs.cm 中配置 dex.config
+  # configs:
+  #   cm:
+  #     dex.config: |
+  #       connectors:
+  #         - type: github
+  #           id: github
+  #           name: GitHub
+  #           config:
+  #             clientID: $dex.github.clientID
+  #             clientSecret: $dex.github.clientSecret
+  #             orgs: [your-org]
+
+# 原生 OIDC (Azure AD、Keycloak、Okta 等)
+# 在 configs.cm 中配置 oidc.config，并在 configs.secret.extra 注入 clientSecret
+configs:
+  cm:
+    create: true
+    # [Agent 可选] OIDC 配置 (当 dex.enabled=false 且需 SSO 时)
+    # oidc.config: |
+    #   name: AzureAD
+    #   issuer: https://login.microsoftonline.com/TENANT_ID/v2.0
+    #   clientID: xxx
+    #   clientSecret: $oidc.azuread.clientSecret
+    #   requestedScopes: [openid, profile, email, groups]
+  params:
+    create: true
+  # [Agent 必填] RBAC 策略
+  rbac:
+    create: true
+    # 默认策略：允许已登录用户只读，管理员可写
+    policy.default: role:readonly
+    # policy.csv 定义自定义角色与绑定，示例:
+    # policy.csv: |
+    #   p, role:org-admin, applications, *, */*, allow
+    #   p, role:org-admin, clusters, get, *, allow
+    #   g, your-group:admins, role:org-admin
+    policy.csv: ""
+    scopes: "[groups]"
+  # [Agent 必填] 仓库凭据与仓库列表
+  repositories: {}
+  # 示例:
+  # repositories:
+  #   - url: https://github.com/org/repo
+  #     name: main-repo
+  #     type: git
+  #   - url: https://charts.helm.sh/stable
+  #     name: stable
+  #     type: helm
+  credentialTemplates: {}
+  # 私有仓库凭据模板示例:
+  # credentialTemplates:
+  #   github-ssh:
+  #     url: git@github.com:
+  #     sshPrivateKey: |
+  #       -----BEGIN OPENSSH PRIVATE KEY-----
+  #       ...
+  #       -----END OPENSSH PRIVATE KEY-----
+  clusterCredentials: {}
+  # 外部集群凭据 (可选)
+  secret:
+    createSecret: true
+    # [Agent 必填] 管理员密码 (bcrypt)，或使用 existingSecret
+    argocdServerAdminPassword: ""
+    # 生成: htpasswd -nbBC 10 "" $ARGO_PWD | tr -d ':\n' | sed 's/$2y/$2a/'
+    # SSO client secrets 等敏感项放入 extra (引用 $oidc.xxx 等)
+    extra: {}
+  # [Agent 可选] 仓库 SSH 已知主机
+  ssh:
+    create: true
+    knownHosts: |
+      [ssh.github.com]:443 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
+      github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
+    extraHosts: ""
+  # [Agent 可选] 仓库 TLS 证书
+  tls:
+    create: true
+    certificates: {}
+
+# -----------------------------------------------------------------------------
+# Repo Server - 资源与副本
+# -----------------------------------------------------------------------------
+repoServer:
+  replicas: 1
+  # HA: replicas: 2
+  resources: {}
+  # medium: limits: { cpu: 500m, memory: 512Mi }, requests: { cpu: 100m, memory: 256Mi }
+  serviceAccount:
+    create: true
+
+# -----------------------------------------------------------------------------
+# ApplicationSet Controller - 启用
+# -----------------------------------------------------------------------------
+applicationSet:
+  enabled: true
+  replicas: 1
+  resources: {}
+  # 资源示例: limits: { cpu: 200m, memory: 256Mi }
+
+# -----------------------------------------------------------------------------
+# Notifications Controller - 告警通知
+# -----------------------------------------------------------------------------
+notifications:
+  enabled: true
+  resources: {}
+  # [Agent 可选] 通知服务 (Slack、Email 等)
+  # 在 configmap 中配置 notifiers 与 templates
+  # 参考: https://argo-cd.readthedocs.io/en/stable/operator-manual/notifications/
+  notifiers: {}
+  # slack 示例:
+  # notifiers:
+  #   slack:
+  #     token: $slack-token
+  # templates: {}
+
+# -----------------------------------------------------------------------------
+# Application Controller
+# -----------------------------------------------------------------------------
+controller:
+  replicas: 1
+  # HA: replicas: 3, dynamicClusterDistribution: true
+  resources: {}
+
+# -----------------------------------------------------------------------------
+# sizing 示例
+# -----------------------------------------------------------------------------
+# small:  server/controller/repo 各 1 副本，128Mi 内存
+# medium: 同上，256-512Mi 内存 (默认)
+# large:  HA 多副本，server autoscaling，512Mi+ 内存
+# =============================================================================

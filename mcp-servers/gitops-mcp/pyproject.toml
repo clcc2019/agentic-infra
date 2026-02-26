@@ -1,0 +1,17 @@
+[project]
+name = "gitops-mcp"
+version = "0.1.0"
+description = "GitOps MCP Server - Git operations and manifest generation tools"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp",
+    "PyYAML",
+    "pydantic>=2.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]

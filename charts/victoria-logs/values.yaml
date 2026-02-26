@@ -1,0 +1,170 @@
+# =============================================================================
+# VictoriaLogs - Helm Chart 参数模板
+# =============================================================================
+# 支持两种部署模式:
+# - victoria-logs-single: 单节点，适合中小规模
+# - victoria-logs-cluster: 集群模式，适合大规模生产
+#
+# 图表: vm/victoria-logs-single 或 vm/victoria-logs-cluster
+# 参考: https://docs.victoriametrics.com/helm/victorialogs-single/
+#
+# [Agent 必填区] - AI Agent 需根据用户需求填写以下配置项
+# =============================================================================
+
+global:
+  imagePullSecrets: []
+  image:
+    registry: ""
+  cluster:
+    dnsDomain: cluster.local
+
+# -----------------------------------------------------------------------------
+# [Agent 必填] 模式选择
+# -----------------------------------------------------------------------------
+# 使用 victoria-logs-single 图表时: 配置 server 区块
+# 使用 victoria-logs-cluster 图表时: 需使用对应 chart 的 vlstorage/vlinsert/vlselect
+# 本模板以 single 为主，cluster 参数见文末注释
+# -----------------------------------------------------------------------------
+
+# =============================================================================
+# VLSingle 模式 - 与 victoria-logs-single 图表对应
+# =============================================================================
+
+server:
+  enabled: true
+  replicaCount: 1
+  # [Agent 必填] 数据保留周期: h/d/w/y 或数字(月)
+  # 示例: "7d", "30d", "1" (1月)
+  retentionPeriod: "30d"
+  # [Agent 可选] 按磁盘使用量限制保留 (单位 GiB 或 百分比)
+  # retentionDiskSpaceUsage: "100Gi"
+  # retentionMaxDiskUsagePercent: "80"
+  persistentVolume:
+    enabled: true
+    # [Agent 必填] 存储大小
+    # small: 10Gi | medium: 50Gi | large: 100Gi+
+    size: 50Gi
+    # [Agent 可选] StorageClass
+    storageClassName: ""
+    accessModes:
+      - ReadWriteOnce
+    mountPath: /storage
+  # [Agent 必填] 资源限制
+  resources:
+    limits:
+      cpu: "2"
+      memory: 2Gi
+    requests:
+      cpu: 500m
+      memory: 512Mi
+  # 示例 sizing:
+  # small:  requests: { cpu: 250m, memory: 256Mi }, limits: { cpu: "1", memory: 1Gi }
+  # medium: requests: { cpu: 500m, memory: 512Mi }, limits: { cpu: "2", memory: 2Gi }
+  # large:  requests: { cpu: "1", memory: 1Gi }, limits: { cpu: "4", memory: 4Gi }
+  ingress:
+    enabled: false
+    hosts: []
+    tls: []
+  serviceMonitor:
+    enabled: true
+  vmServiceScrape:
+    enabled: true
+
+# -----------------------------------------------------------------------------
+# Vector / Fluent-bit 日志采集集成
+# -----------------------------------------------------------------------------
+# [Agent 必填] 启用内置 Vector 采集器，或使用外部 Fluent-bit/Vector 指向本服务
+# VictoriaLogs 支持 Elasticsearch 兼容 API，Vector/Fluent-bit 可配置为 elasticsearch sink
+# -----------------------------------------------------------------------------
+
+# 内置 Vector 采集器 (victoria-logs-single 图表内置)
+vector:
+  enabled: true
+  role: Agent
+  # [Agent 可选] 自定义配置，覆盖默认 K8s 日志采集
+  customConfig:
+    data_dir: /vector-data-dir
+    api:
+      enabled: false
+      address: 0.0.0.0:8686
+      playground: true
+    sources:
+      k8s:
+        type: kubernetes_logs
+      internal_metrics:
+        type: internal_metrics
+    transforms:
+      parser:
+        type: remap
+        inputs: [k8s]
+        source: |
+          .log = parse_json(.message) ?? .message
+          del(.message)
+    sinks:
+      exporter:
+        type: prometheus_exporter
+        address: 0.0.0.0:9090
+        inputs: [internal_metrics]
+      vlogs:
+        # VictoriaLogs 使用 Elasticsearch 兼容 API
+        type: elasticsearch
+        inputs: [parser]
+        mode: bulk
+        api_version: v8
+        compression: gzip
+        # [Agent 必填] 指向 VictoriaLogs 服务地址
+        # [Agent 必填] VictoriaLogs 服务地址 (按实际 release/namespace 修改)
+        # 使用 Elasticsearch 兼容 API
+        endpoints:
+          - "http://victoria-logs-single.logging.svc.cluster.local:9428/insert/elasticsearch/"
+        healthcheck:
+          enabled: false
+        request:
+          headers:
+            VL-Time-Field: timestamp
+            VL-Stream-Fields: stream,kubernetes.pod_name,kubernetes.container_name,kubernetes.pod_namespace
+            VL-Msg-Field: message,msg,_msg,log.msg,log.message,log
+            AccountID: "0"
+            ProjectID: "0"
+  resources: {}
+  # medium 示例:
+  # resources:
+  #   limits: { cpu: 500m, memory: 512Mi }
+  #   requests: { cpu: 100m, memory: 128Mi }
+
+# -----------------------------------------------------------------------------
+# 外部 Fluent-bit 配置参考 (不在此 chart 内，仅作文档)
+# -----------------------------------------------------------------------------
+# Fluent-bit 输出到 VictoriaLogs 示例:
+#   [OUTPUT]
+#     Name  es
+#     Match *
+#     Host  victoria-logs-single.logging.svc
+#     Port  9428
+#     Path  /insert/jsonline
+#     Type  _doc
+# -----------------------------------------------------------------------------
+
+# -----------------------------------------------------------------------------
+# 仪表板
+# -----------------------------------------------------------------------------
+dashboards:
+  enabled: true
+
+# =============================================================================
+# VLCluster 模式参数参考 (使用 victoria-logs-cluster 图表时)
+# =============================================================================
+# vlstorage:
+#   replicaCount: 2
+#   retentionPeriod: 30d
+#   persistentVolume:
+#     size: 50Gi
+#     storageClassName: ""
+#   resources: { limits: { cpu: "2", memory: 4Gi } }
+# vlinsert:
+#   replicaCount: 2
+#   resources: { limits: { cpu: "1", memory: 512Mi } }
+# vlselect:
+#   replicaCount: 2
+#   resources: { limits: { cpu: "1", memory: 1Gi } }
+# =============================================================================

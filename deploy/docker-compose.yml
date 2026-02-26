@@ -1,0 +1,91 @@
+services:
+  # PostgreSQL for AgentOS state persistence
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: agentic_infra
+      POSTGRES_USER: agentic
+      POSTGRES_PASSWORD: agentic
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentic"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # AgentOS - main backend
+  agent-os:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://agentic:agentic@postgres:5432/agentic_infra
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      AIANALYSIS_MCP_URL: http://aianalysis-mcp:8081/mcp
+      ARGOCD_MCP_URL: http://argocd-mcp:8082/mcp
+      DEPLOY_MCP_URL: http://deploy-mcp:8083/mcp
+      GITOPS_MCP_URL: http://gitops-mcp:8084/mcp
+      AGENT_OS_CORS_ORIGINS: http://localhost:3000,http://portal:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ArgoCD MCP Server
+  argocd-mcp:
+    build:
+      context: ../mcp-servers/argocd-mcp
+      dockerfile: ../../deploy/Dockerfile.mcp
+    ports:
+      - "8082:8082"
+    environment:
+      ARGOCD_SERVER: ${ARGOCD_SERVER:-}
+      ARGOCD_AUTH_TOKEN: ${ARGOCD_AUTH_TOKEN:-}
+      ARGOCD_INSECURE: ${ARGOCD_INSECURE:-true}
+      MCP_PORT: "8082"
+
+  # Deploy MCP Server
+  deploy-mcp:
+    build:
+      context: ../mcp-servers/deploy-mcp
+      dockerfile: ../../deploy/Dockerfile.mcp
+    ports:
+      - "8083:8083"
+    environment:
+      KUBECONFIG: /root/.kube/config
+      MCP_PORT: "8083"
+    volumes:
+      - ${HOME}/.kube:/root/.kube:ro
+
+  # GitOps MCP Server
+  gitops-mcp:
+    build:
+      context: ../mcp-servers/gitops-mcp
+      dockerfile: ../../deploy/Dockerfile.mcp
+    ports:
+      - "8084:8084"
+    environment:
+      GIT_TOKEN: ${GIT_TOKEN:-}
+      MCP_PORT: "8084"
+    volumes:
+      - gitops-workdir:/workdir
+
+  # Web Portal
+  portal:
+    build:
+      context: ../portal
+      dockerfile: ../deploy/Dockerfile.portal
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_AGENT_OS_URL: http://agent-os:8000
+
+volumes:
+  pgdata:
+  gitops-workdir:

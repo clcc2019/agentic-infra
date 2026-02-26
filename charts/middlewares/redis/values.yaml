@@ -1,0 +1,112 @@
+# =============================================================================
+# Redis (Bitnami) - Helm Chart 参数模板
+# =============================================================================
+# 参考: https://github.com/bitnami/charts/tree/main/bitnami/redis
+#
+# [Agent 必填区] - AI Agent 需根据用户需求填写以下配置项
+# =============================================================================
+
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  # [Agent 可选] 全局 Redis 密码 (覆盖 auth.password)
+  redis:
+    password: ""
+  defaultStorageClass: ""
+
+# -----------------------------------------------------------------------------
+# [Agent 必填] 架构选择
+# -----------------------------------------------------------------------------
+# standalone: 单节点，适合开发/测试
+# replication: 主从复制，适合生产
+# 注: Bitnami 此 chart 支持 standalone/replication，Sentinel 需用 redis-cluster 等 chart
+# -----------------------------------------------------------------------------
+architecture: replication
+# standalone | replication
+
+# -----------------------------------------------------------------------------
+# [Agent 必填] 认证配置
+# -----------------------------------------------------------------------------
+auth:
+  enabled: true
+  # [Agent 必填] 密码，生产环境务必设置；空则自动生成
+  password: ""
+  # [Agent 可选] 使用已有 Secret
+  # existingSecret: redis-credentials
+  # existingSecretPasswordKey: redis-password
+  sentinel: true
+  # replication 模式下 Sentinel 是否启用认证
+
+# -----------------------------------------------------------------------------
+# [Agent 必填] 主节点 - 持久化与资源
+# -----------------------------------------------------------------------------
+master:
+  count: 1
+  persistence:
+    enabled: true
+    # [Agent 必填] 存储大小
+    # small: 4Gi | medium: 8Gi | large: 16Gi+
+    size: 8Gi
+    # [Agent 可选] StorageClass
+    storageClass: ""
+  # [Agent 必填] 资源
+  resources: {}
+  # 示例 (medium):
+  # resources:
+  #   limits: { cpu: 500m, memory: 512Mi }
+  #   requests: { cpu: 100m, memory: 128Mi }
+  # 或使用 preset:
+  resourcesPreset: "small"
+  # none | nano | micro | small | medium | large | xlarge | 2xlarge
+
+# -----------------------------------------------------------------------------
+# [Agent 可选] 副本节点 (replication 模式)
+# -----------------------------------------------------------------------------
+replica:
+  replicaCount: 1
+  # HA: replicaCount: 2
+  persistence:
+    enabled: true
+    size: 8Gi
+    storageClass: ""
+  resources: {}
+  resourcesPreset: "small"
+
+# -----------------------------------------------------------------------------
+# [Agent 可选] Sentinel (replication 模式下的高可用)
+# -----------------------------------------------------------------------------
+# Bitnami redis chart 在 replication 下内置 Sentinel
+sentinel:
+  enabled: true
+  quorum: 1
+  # 副本数>=2 时 quorum 通常设为 2
+  resources: {}
+
+# -----------------------------------------------------------------------------
+# [Agent 必填] Prometheus 指标导出
+# -----------------------------------------------------------------------------
+metrics:
+  enabled: true
+  # Prometheus ServiceMonitor (需 Prometheus Operator)
+  serviceMonitor:
+    enabled: true
+    # namespace 若与 Redis 不同，需指定
+    # namespace: monitoring
+  # 资源
+  resources: {}
+  # requests: { cpu: 25m, memory: 64Mi }
+
+# -----------------------------------------------------------------------------
+# 通用 Redis 配置
+# -----------------------------------------------------------------------------
+commonConfiguration: |-
+  appendonly yes
+  save ""
+
+# -----------------------------------------------------------------------------
+# sizing 示例
+# -----------------------------------------------------------------------------
+# small:  standalone, 4Gi, 128Mi memory
+# medium: replication 1 replica, 8Gi, 256-512Mi (默认)
+# large:  replication 2+ replica, 16Gi+, 512Mi+
+# =============================================================================

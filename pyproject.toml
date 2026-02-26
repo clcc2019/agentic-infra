@@ -1,0 +1,44 @@
+[project]
+name = "agentic-infra"
+version = "0.1.0"
+description = "Agentic Infrastructure Platform - LLM-powered K8s infrastructure deployment and operations"
+requires-python = ">=3.12"
+dependencies = [
+    "agno[os]",
+    "anthropic",
+    "openai",
+    "mcp",
+    "httpx",
+    "pydantic>=2.0",
+    "pydantic-settings",
+    "psycopg2-binary",
+    "python-dotenv",
+    "PyYAML",
+    "rich",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+    "mypy",
+]
+portal = [
+    # Portal dependencies managed by package.json in portal/
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

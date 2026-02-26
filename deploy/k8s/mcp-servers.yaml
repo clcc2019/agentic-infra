@@ -1,0 +1,190 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: argocd-mcp
+  namespace: agentic-infra
+  labels:
+    app: argocd-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: argocd-mcp
+  template:
+    metadata:
+      labels:
+        app: argocd-mcp
+    spec:
+      containers:
+        - name: argocd-mcp
+          image: agentic-infra/argocd-mcp:latest
+          ports:
+            - containerPort: 8082
+          env:
+            - name: ARGOCD_SERVER
+              valueFrom:
+                secretKeyRef:
+                  name: agent-os-secrets
+                  key: ARGOCD_AUTH_TOKEN
+            - name: ARGOCD_INSECURE
+              value: "true"
+            - name: MCP_PORT
+              value: "8082"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: argocd-mcp
+  namespace: agentic-infra
+spec:
+  selector:
+    app: argocd-mcp
+  ports:
+    - port: 8082
+      targetPort: 8082
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deploy-mcp
+  namespace: agentic-infra
+  labels:
+    app: deploy-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: deploy-mcp
+  template:
+    metadata:
+      labels:
+        app: deploy-mcp
+    spec:
+      serviceAccountName: deploy-mcp
+      containers:
+        - name: deploy-mcp
+          image: agentic-infra/deploy-mcp:latest
+          ports:
+            - containerPort: 8083
+          env:
+            - name: MCP_PORT
+              value: "8083"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: deploy-mcp
+  namespace: agentic-infra
+spec:
+  selector:
+    app: deploy-mcp
+  ports:
+    - port: 8083
+      targetPort: 8083
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deploy-mcp
+  namespace: agentic-infra
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: deploy-mcp
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces", "configmaps", "secrets", "services", "pods", "pods/log"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets", "replicasets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: deploy-mcp
+subjects:
+  - kind: ServiceAccount
+    name: deploy-mcp
+    namespace: agentic-infra
+roleRef:
+  kind: ClusterRole
+  name: deploy-mcp
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitops-mcp
+  namespace: agentic-infra
+  labels:
+    app: gitops-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitops-mcp
+  template:
+    metadata:
+      labels:
+        app: gitops-mcp
+    spec:
+      containers:
+        - name: gitops-mcp
+          image: agentic-infra/gitops-mcp:latest
+          ports:
+            - containerPort: 8084
+          env:
+            - name: GIT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: agent-os-secrets
+                  key: GIT_TOKEN
+            - name: MCP_PORT
+              value: "8084"
+          volumeMounts:
+            - name: workdir
+              mountPath: /workdir
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: workdir
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitops-mcp
+  namespace: agentic-infra
+spec:
+  selector:
+    app: gitops-mcp
+  ports:
+    - port: 8084
+      targetPort: 8084

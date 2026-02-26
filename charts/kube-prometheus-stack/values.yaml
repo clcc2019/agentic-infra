@@ -1,0 +1,195 @@
+# =============================================================================
+# Kube Prometheus Stack - 监控采集端
+# =============================================================================
+# 本 Stack 仅负责采集指标，通过 remote_write 发送到 VictoriaMetrics
+# 不启用 Prometheus 本地存储，不部署 Grafana (使用 VM Stack 的 Grafana)
+#
+# 参考: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack
+#
+# [Agent 必填区] - AI Agent 需根据用户需求填写以下配置项
+# =============================================================================
+
+nameOverride: ""
+fullnameOverride: ""
+namespaceOverride: ""
+
+# -----------------------------------------------------------------------------
+# [Agent 必填] Prometheus - remote_write 到 VictoriaMetrics
+# -----------------------------------------------------------------------------
+# Prometheus 仅作采集器，数据远程写入 VM，不保留本地
+# -----------------------------------------------------------------------------
+
+prometheus:
+  enabled: true
+  prometheusSpec:
+    # [Agent 必填] 禁用本地存储，仅使用 remote_write
+    # storageSpec 留空或设为 {} 表示不持久化
+    storageSpec: {}
+    # 若需临时缓冲可启用:
+    # storageSpec:
+    #   volumeClaimTemplate:
+    #     spec:
+    #       resources:
+    #         requests:
+    #           storage: 10Gi
+
+    # [Agent 必填] remote_write 目标 - VictoriaMetrics
+    remoteWrite:
+      # [Agent 必填] 替换为实际 VictoriaMetrics 命名空间与 release 名称
+      - url: "http://vmsingle-vmsingle.monitoring.svc.cluster.local:8428/api/v1/write"
+      # VMCluster 示例:
+      # - url: "http://vminsert-vmcluster.monitoring.svc.cluster.local:8480/insert/0/prometheus/api/v1/write"
+      # 可添加队列与重试配置:
+      #   queueConfig:
+      #     capacity: 10000
+      #     maxShards: 50
+      #   writeRelabelConfigs: []
+    remoteWriteDefault:
+      name: victoriametrics
+
+    # 副本数 (通常 1 即可，采集端)
+    replicas: 1
+
+    # [Agent 可选] 资源限制
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+      requests:
+        cpu: 200m
+        memory: 512Mi
+
+    # ServiceMonitor 选择器 - 采集常见组件
+    serviceMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelector: {}
+    serviceMonitorNamespaceSelector: {}
+
+    # PodMonitor 选择器
+    podMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelector: {}
+    podMonitorNamespaceSelector: {}
+
+    # 采集间隔
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+
+    # 保留时长 (remote_write 模式下可设短，本地不保留)
+    retention: 2h
+    retentionSize: 500MB
+
+# -----------------------------------------------------------------------------
+# Grafana - 禁用 (使用 VictoriaMetrics Stack 的 Grafana)
+# -----------------------------------------------------------------------------
+grafana:
+  enabled: false
+
+# -----------------------------------------------------------------------------
+# Alertmanager - 可选启用
+# -----------------------------------------------------------------------------
+# 若使用 VMAlert，可禁用；否则保留用于接收 PrometheusRule 告警
+alertmanager:
+  enabled: true
+  alertmanagerSpec:
+    storage: {}
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 50m
+        memory: 64Mi
+
+# -----------------------------------------------------------------------------
+# 默认告警规则 (PrometheusRule)
+# -----------------------------------------------------------------------------
+defaultRules:
+  create: true
+  rules:
+    alertmanager: true
+    etcd: true
+    configReloaders: true
+    general: true
+    k8sContainerCpuUsageSecondsTotal: true
+    k8sContainerMemoryCache: true
+    k8sContainerMemoryRss: true
+    k8sContainerMemorySwap: true
+    k8sContainerResource: true
+    k8sContainerMemoryWorkingSetBytes: true
+    k8sPodOwner: true
+    kubeApiserverAvailability: true
+    kubeApiserverBurnrate: true
+    kubeApiserverHistogram: true
+    kubeApiserverSlos: true
+    kubeControllerManager: true
+    kubelet: true
+    kubeProxy: true
+    kubePrometheusGeneral: true
+    kubePrometheusNodeRecording: true
+    kubernetesApps: true
+    kubernetesResources: true
+    kubernetesStorage: true
+    kubernetesSystem: true
+    kubeSchedulerAlerting: true
+    kubeSchedulerRecording: true
+    kubeStateMetrics: true
+    network: true
+    node: true
+    nodeExporterAlerting: true
+    nodeExporterRecording: true
+    prometheus: true
+    prometheusOperator: true
+    windows: false
+  runbookUrl: https://runbooks.prometheus-operator.dev/runbooks
+
+# -----------------------------------------------------------------------------
+# Node Exporter - 节点指标
+# -----------------------------------------------------------------------------
+prometheus-node-exporter:
+  enabled: true
+  # [Agent 可选] 资源
+  resources: {}
+  # 需采集的挂载点 (可选)
+  # extraArgs:
+  #   - --path.procfs=/host/proc
+  #   - --path.sysfs=/host/sys
+  #   - --path.rootfs=/host/root
+
+# -----------------------------------------------------------------------------
+# Kube State Metrics - K8s 对象指标
+# -----------------------------------------------------------------------------
+kube-state-metrics:
+  enabled: true
+  resources: {}
+
+# -----------------------------------------------------------------------------
+# ServiceMonitor - 常见组件
+# -----------------------------------------------------------------------------
+# 通过 prometheus-operator 的 default 选择器会自动发现带 prometheus.io/scrape 的 Service
+# 或通过 ServiceMonitor CRD 定义。以下为 kube-prometheus-stack 内置的采集对象:
+# - kube-apiserver
+# - kubelet
+# - coredns
+# - etcd (若可访问)
+# - kube-controller-manager
+# - kube-scheduler
+# 等。默认已包含，通常无需额外配置。
+# -----------------------------------------------------------------------------
+
+# [Agent 可选] 额外 PrometheusRule
+additionalPrometheusRulesMap: {}
+# 示例:
+# my-rules:
+#   groups:
+#     - name: my-alerts
+#       rules:
+#         - alert: MyAlert
+#           expr: up == 0
+#           for: 5m
+
+# -----------------------------------------------------------------------------
+# sizing 示例
+# -----------------------------------------------------------------------------
+# small:  Prometheus 500Mi memory, 200m CPU
+# medium: Prometheus 2Gi memory, 1 CPU (默认)
+# large:  Prometheus 4Gi+ memory, 2 CPU, 考虑增加 replicas
+# =============================================================================
