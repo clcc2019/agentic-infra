@@ -103,7 +103,7 @@ export function ChatPanel({ activeTarget, targetName }: ChatPanelProps) {
           const updated = [...prev];
           const last = updated[updated.length - 1];
           if (last.role === "assistant") {
-            last.content = `[连接错误] ${error instanceof Error ? error.message : "请检查 AgentOS 是否运行在 ${AGENT_OS_URL}"}`;
+            last.content = `[Connection error] ${error instanceof Error ? error.message : `Please check if AgentOS is running at ${AGENT_OS_URL}`}`;
           }
           return updated;
         });
@@ -134,15 +134,15 @@ export function ChatPanel({ activeTarget, targetName }: ChatPanelProps) {
               </svg>
             </div>
             <div>
-              <p className="text-sm font-medium text-[var(--text-primary)]">与 {targetName} 对话</p>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">输入自然语言描述你的运维需求</p>
+              <p className="text-sm font-medium text-[var(--text-primary)]">Chat with {targetName}</p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">Describe your ops requirements in natural language</p>
             </div>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {[
-                "检查集群健康状态",
-                "查看 Pod 异常",
-                "查询最近 1h 错误日志",
-                "分析 CPU 使用趋势",
+                "Check cluster health",
+                "View Pod anomalies",
+                "Query errors in last 1h",
+                "Analyze CPU usage trend",
               ].map((q) => (
                 <button
                   key={q}
@@ -165,7 +165,7 @@ export function ChatPanel({ activeTarget, targetName }: ChatPanelProps) {
               <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--accent)]" style={{ animationDelay: "150ms" }} />
               <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--accent)]" style={{ animationDelay: "300ms" }} />
             </div>
-            <span className="text-xs text-[var(--text-muted)]">正在思考...</span>
+            <span className="text-xs text-[var(--text-muted)]">Thinking...</span>
           </div>
         )}
       </div>

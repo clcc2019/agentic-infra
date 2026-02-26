@@ -1,17 +1,17 @@
 """
-Skills 注册表 — 自动发现、关键词匹配、渐进式加载、热重载。
+Skills registry - auto-discovery, keyword matching, progressive loading, hot reload.
 
-可插拔设计：
-1. 多目录扫描：内置 skills/ + ~/.cursor/skills/ + 用户自定义目录
-2. 热加载：运行时添加新目录或触发 reload，无需重启
-3. 智能匹配：基于 frontmatter 关键词自动匹配 query → skills
-4. 渐进式加载：Discovery → Activation → Execution 三阶段
+Pluggable design:
+1. Multi-dir scan: built-in skills/ + ~/.cursor/skills/ + user custom dirs
+2. Hot load: add new dirs or trigger reload at runtime, no restart
+3. Smart matching: match query -> skills via frontmatter keywords
+4. Progressive loading: Discovery -> Activation -> Execution
 
-SKILL.md frontmatter 格式：
+SKILL.md frontmatter format:
 ```yaml
 ---
 name: my-skill
-description: 功能描述和触发场景
+description: Function description and trigger scenarios
 allowed-tools: tool_a tool_b
 ---
 ```
@@ -85,14 +85,14 @@ def parse_skill_frontmatter(skill_file: Path) -> SkillMetadata | None:
 
 class SkillRegistry:
     """
-    可插拔 Skills 注册中心。
+    Pluggable Skills registry.
 
-    支持：
-    - 多目录扫描（内置 + 全局 + 自定义）
-    - 运行时热加载新目录 / 热移除
-    - 手动 reload 刷新
-    - 按 query 关键词匹配
-    - 渐进式加载（metadata → instructions → scripts/references）
+    Supports:
+    - Multi-dir scan (built-in + global + custom)
+    - Runtime hot-add new dirs / hot-remove
+    - Manual reload
+    - Query keyword matching
+    - Progressive loading (metadata -> instructions -> scripts/references)
     """
 
     def __init__(self, skills_dirs: list[Path | str] | None = None):
@@ -101,10 +101,10 @@ class SkillRegistry:
         self._instruction_cache: dict[str, str] = {}
         self._discover_skills()
 
-    # ── 目录管理 ──────────────────────────────────────────────
+    # ── Directory management ───────────────────────────────────
 
     def add_directory(self, directory: str | Path) -> int:
-        """运行时添加新的 Skills 目录，返回新发现的 Skill 数量。"""
+        """Add new Skills directory at runtime. Returns count of newly discovered Skills."""
         path = Path(directory)
         if path in self._skills_dirs:
             return 0
@@ -112,7 +112,7 @@ class SkillRegistry:
         return self._scan_directory(path)
 
     def remove_directory(self, directory: str | Path) -> list[str]:
-        """移除 Skills 目录及其所有 Skills，返回被移除的 Skill 名称。"""
+        """Remove Skills directory and all its Skills. Returns removed Skill names."""
         path = Path(directory)
         if path not in self._skills_dirs:
             return []
@@ -129,13 +129,13 @@ class SkillRegistry:
         return removed
 
     def reload(self) -> int:
-        """重新扫描所有目录，返回当前 Skill 总数。"""
+        """Rescan all directories. Returns current total Skill count."""
         self._skills.clear()
         self._instruction_cache.clear()
         self._discover_skills()
         return len(self._skills)
 
-    # ── 发现 ──────────────────────────────────────────────────
+    # ── Discovery ──────────────────────────────────────────────
 
     def _discover_skills(self) -> None:
         for skills_dir in self._skills_dirs:
@@ -170,7 +170,7 @@ class SkillRegistry:
             logger.info("Scanned %s: %d skills found", skills_dir, count)
         return count
 
-    # ── 查询 ──────────────────────────────────────────────────
+    # ── Queries ────────────────────────────────────────────────
 
     def get_all_skills(self) -> dict[str, SkillMetadata]:
         return self._skills.copy()
@@ -187,17 +187,17 @@ class SkillRegistry:
     def get_skills_summary(self) -> str:
         if not self._skills:
             return ""
-        lines = ["## 可用技能 (Skills)\n"]
-        lines.append("使用 `get_skill_instructions(skill_name)` 加载详细指导：\n")
+        lines = ["## Available Skills\n"]
+        lines.append("Use `get_skill_instructions(skill_name)` to load detailed guidance:\n")
         for name, meta in self._skills.items():
             desc = meta.description.split("\n")[0][:200]
             lines.append(f"- **{name}**: {desc}")
         return "\n".join(lines)
 
-    # ── 智能匹配 ──────────────────────────────────────────────
+    # ── Smart matching ──────────────────────────────────────────
 
     def match_skills(self, query: str, max_results: int = 3) -> list[str]:
-        """根据 query 关键词匹配最相关的 Skills。"""
+        """Match most relevant Skills by query keywords."""
         if not self._skills:
             return []
         query_lower = query.lower()
@@ -222,7 +222,7 @@ class SkillRegistry:
             logger.debug("Matched skills: %s (scores: %s)", result, dict(sorted_skills[:max_results]))
         return result
 
-    # ── 渐进式加载 ────────────────────────────────────────────
+    # ── Progressive loading ─────────────────────────────────────
 
     def get_instructions(self, skill_name: str) -> str | None:
         if skill_name in self._instruction_cache:
@@ -311,7 +311,7 @@ class SkillRegistry:
             if f.is_file() and not f.name.startswith("_")
         ] if scripts_dir.exists() else []
 
-    # ── 状态 ──────────────────────────────────────────────────
+    # ── Status ──────────────────────────────────────────────────
 
     def get_status(self) -> dict:
         return {
@@ -330,7 +330,7 @@ class SkillRegistry:
         }
 
 
-# ── 全局单例 ────────────────────────────────────────────────────
+# ── Global singleton ────────────────────────────────────────────
 
 _registry: SkillRegistry | None = None
 

@@ -1,1 +1,1 @@
-"""Kubernetes Deploy MCP Server - Helm 与 kubectl 操作工具。"""
+"""Kubernetes Deploy MCP Server - Helm and kubectl operation tools."""

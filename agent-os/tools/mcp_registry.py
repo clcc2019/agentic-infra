@@ -1,26 +1,26 @@
 """
-MCP 可插拔注册中心 — 基于 YAML 配置自动发现和管理 MCP Servers。
+MCP pluggable registry - auto-discover and manage MCP Servers via YAML config.
 
-核心设计：
-1. 声明式配置：通过 mcp_servers.yaml 声明所有 MCP 服务端点
-2. 自动发现：启动时连接 MCP Server，获取工具列表
-3. 按 query 智能选择：根据用户查询关键词，选择相关工具子集注入 Agent
-4. 热加载/热移除：运行时增删 MCP Server，无需重启
-5. 健康检查：定期探活，自动标记不可用的 Server
+Core design:
+1. Declarative config: declare all MCP service endpoints in mcp_servers.yaml
+2. Auto-discovery: connect MCP Server on startup, fetch tool list
+3. Query-based selection: pick relevant tool subset per user query keywords
+4. Hot add/remove: add or remove MCP Server at runtime without restart
+5. Health check: periodic probe, mark unavailable Servers
 
-配置文件格式 (mcp_servers.yaml):
+Config format (mcp_servers.yaml):
 ```yaml
 servers:
   - name: aianalysis
     url: http://localhost:8081/mcp
-    description: 可观测分析（指标/日志/告警/追踪）
+    description: Observability analysis (metrics/logs/alerts/tracing)
     enabled: true
     tags: [monitoring, logging, alerting, tracing]
     trigger_keywords: [指标, 告警, 日志, Pod, 节点, 集群, Ceph, 数据库]
 
   - name: argocd
     url: http://localhost:8082/mcp
-    description: ArgoCD GitOps 部署管理
+    description: ArgoCD GitOps deployment management
     enabled: true
     tags: [deploy, gitops, argocd]
     trigger_keywords: [部署, ArgoCD, 同步, 应用, GitOps, rollback]
@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class MCPServerConfig:
-    """单个 MCP Server 的声明式配置。"""
+    """Declarative config for a single MCP Server."""
     name: str
     url: str
     description: str = ""
@@ -62,7 +62,7 @@ class MCPServerConfig:
 
 @dataclass
 class MCPServerState:
-    """MCP Server 的运行时状态。"""
+    """Runtime state of an MCP Server."""
     config: MCPServerConfig
     mcp_tools: MCPTools | None = None
     connected: bool = False
@@ -73,24 +73,24 @@ class MCPServerState:
 
 class MCPRegistry:
     """
-    MCP 可插拔注册中心。
+    MCP pluggable registry.
 
-    支持：
-    - 从 YAML 配置文件加载 MCP 定义
-    - 从代码动态注册/注销
-    - 启动时自动连接并发现工具
-    - 按 query 智能路由工具
-    - 运行时热加载新的 MCP Server
+    Supports:
+    - Load MCP definitions from YAML config
+    - Dynamic register/unregister from code
+    - Auto-connect and discover tools on startup
+    - Query-based tool routing
+    - Runtime hot-load new MCP Servers
     """
 
     def __init__(self):
         self._servers: dict[str, MCPServerState] = {}
         self._lock = asyncio.Lock()
 
-    # ── 配置加载 ──────────────────────────────────────────────
+    # ── Config loading ────────────────────────────────────────
 
     def load_from_yaml(self, config_path: str | Path) -> int:
-        """从 YAML 配置文件加载 MCP Server 定义。返回加载数量。"""
+        """Load MCP Server definitions from YAML config. Returns count loaded."""
         path = Path(config_path)
         if not path.exists():
             logger.warning("MCP config file not found: %s", path)
@@ -115,7 +115,7 @@ class MCPRegistry:
         return count
 
     def load_from_env(self, env_servers: list[dict[str, Any]]) -> int:
-        """从环境变量/代码传入的 dict 列表加载。"""
+        """Load from env vars or passed dict list."""
         count = 0
         for srv_dict in env_servers:
             try:
@@ -127,15 +127,15 @@ class MCPRegistry:
                 logger.error("Invalid MCP config dict: %s — %s", srv_dict, e)
         return count
 
-    # ── 动态注册/注销 ──────────────────────────────────────────
+    # ── Dynamic register/unregister ────────────────────────────
 
     def register(self, config: MCPServerConfig) -> None:
-        """动态注册一个 MCP Server（运行时热加载）。"""
+        """Register an MCP Server dynamically (runtime hot-load)."""
         self._servers[config.name] = MCPServerState(config=config)
         logger.info("Registered MCP server: %s → %s", config.name, config.url)
 
     async def unregister(self, name: str) -> None:
-        """动态注销并断开一个 MCP Server。"""
+        """Unregister and disconnect an MCP Server."""
         state = self._servers.pop(name, None)
         if state and state.mcp_tools:
             try:
@@ -144,10 +144,10 @@ class MCPRegistry:
                 pass
         logger.info("Unregistered MCP server: %s", name)
 
-    # ── 连接管理 ──────────────────────────────────────────────
+    # ── Connection management ──────────────────────────────────
 
     async def connect_all(self) -> dict[str, bool]:
-        """并发连接所有已注册的 MCP Server。返回连接结果。"""
+        """Connect all registered MCP Servers concurrently. Returns connection results."""
         results = {}
         tasks = [self._connect_one(name) for name in self._servers]
         outcomes = await asyncio.gather(*tasks, return_exceptions=True)
@@ -181,7 +181,7 @@ class MCPRegistry:
             return False
 
     async def disconnect_all(self) -> None:
-        """断开所有 MCP Server 连接。"""
+        """Disconnect all MCP Server connections."""
         for state in self._servers.values():
             if state.mcp_tools:
                 try:
@@ -191,7 +191,7 @@ class MCPRegistry:
                 state.connected = False
 
     async def reconnect(self, name: str) -> bool:
-        """重连指定 MCP Server。"""
+        """Reconnect the specified MCP Server."""
         state = self._servers.get(name)
         if not state:
             return False
@@ -202,21 +202,21 @@ class MCPRegistry:
                 pass
         return await self._connect_one(name)
 
-    # ── 工具查询 ──────────────────────────────────────────────
+    # ── Tool queries ───────────────────────────────────────────
 
     def get_all_mcp_tools(self) -> list[MCPTools]:
-        """获取所有已连接的 MCPTools 实例。"""
+        """Get all connected MCPTools instances."""
         return [s.mcp_tools for s in self._servers.values() if s.connected and s.mcp_tools]
 
     def get_mcp_tools(self, name: str) -> MCPTools | None:
-        """按名称获取 MCPTools 实例。"""
+        """Get MCPTools instance by name."""
         state = self._servers.get(name)
         if state and state.connected and state.mcp_tools:
             return state.mcp_tools
         return None
 
     def get_mcp_tools_by_tags(self, tags: list[str]) -> list[MCPTools]:
-        """按 tag 获取 MCPTools 实例。"""
+        """Get MCPTools instances by tag."""
         result = []
         for state in self._servers.values():
             if not state.connected or not state.mcp_tools:
@@ -227,12 +227,12 @@ class MCPRegistry:
 
     def get_tools_for_query(self, query: str) -> list[MCPTools]:
         """
-        根据用户查询智能选择相关的 MCP 工具集。
+        Select relevant MCP tool set based on user query.
 
-        匹配逻辑：
-        1. 始终包含通用工具（tag 含 monitoring 或 alerting）
-        2. 按 trigger_keywords 匹配专业工具
-        3. 按 tags 匹配
+        Matching logic:
+        1. Always include general tools (tag has monitoring or alerting)
+        2. Match specialist tools by trigger_keywords
+        3. Match by tags
         """
         query_lower = query.lower()
         selected: list[MCPTools] = []
@@ -268,10 +268,10 @@ class MCPRegistry:
 
         return selected
 
-    # ── 状态查询 ──────────────────────────────────────────────
+    # ── Status queries ──────────────────────────────────────────
 
     def get_server_status(self) -> list[dict[str, Any]]:
-        """获取所有 MCP Server 的状态摘要。"""
+        """Get status summary of all MCP Servers."""
         return [
             {
                 "name": state.config.name,
@@ -291,22 +291,22 @@ class MCPRegistry:
         return sum(1 for s in self._servers.values() if s.connected)
 
     def get_summary(self) -> str:
-        """生成人类可读的 MCP 状态摘要（用于 prompt 注入）。"""
+        """Generate human-readable MCP status summary (for prompt injection)."""
         total = len(self._servers)
         connected = self.get_connected_count()
-        lines = [f"## MCP 工具服务 ({connected}/{total} 在线)\n"]
+        lines = [f"## MCP Tool Services ({connected}/{total} online)\n"]
         for state in self._servers.values():
             cfg = state.config
             status = "✅" if state.connected else "❌"
             lines.append(f"- {status} **{cfg.name}**: {cfg.description}")
             if cfg.tags:
-                lines.append(f"  标签: {', '.join(cfg.tags)}")
+                lines.append(f"  Tags: {', '.join(cfg.tags)}")
         return "\n".join(lines)
 
-    # ── 健康检查 ──────────────────────────────────────────────
+    # ── Health check ────────────────────────────────────────────
 
     async def health_check(self) -> dict[str, bool]:
-        """对所有 MCP Server 执行健康检查，自动重连断开的。"""
+        """Run health check on all MCP Servers, auto-reconnect disconnected ones."""
         results = {}
         for name, state in self._servers.items():
             if not state.connected:
@@ -318,7 +318,7 @@ class MCPRegistry:
         return results
 
 
-# ── 全局单例 ────────────────────────────────────────────────────
+# ── Global singleton ────────────────────────────────────────────
 
 _mcp_registry: MCPRegistry | None = None
 

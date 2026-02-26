@@ -1,10 +1,10 @@
 """
-Skill 工具函数 - 供 Agent 调用的工具。
+Skill tool functions - tools for Agent invocation.
 
-提供三个工具：
-1. get_skill_instructions — 加载 Skill 完整指令（SKILL.md body）
-2. get_skill_reference — 加载参考文档
-3. get_skill_script — 读取或执行脚本
+Provides three tools:
+1. get_skill_instructions - load full Skill instructions (SKILL.md body)
+2. get_skill_reference - load reference docs
+3. get_skill_script - read or execute scripts
 """
 
 import asyncio
@@ -24,10 +24,10 @@ def bind_registry(registry: SkillRegistry) -> None:
 
 
 async def get_skill_instructions(skill_name: str) -> str:
-    """加载指定 Skill 的完整诊断/操作指令。在开始任务前调用。
+    """Load full diagnosis/operation instructions for a Skill. Call before starting task.
 
     Args:
-        skill_name: Skill 名称，如 k8s-diagnostic、infra-deploy-guide
+        skill_name: Skill name, e.g. k8s-diagnostic, infra-deploy-guide
     """
     if _registry is None:
         return "Error: Skills not initialized"
@@ -39,11 +39,11 @@ async def get_skill_instructions(skill_name: str) -> str:
 
 
 async def get_skill_reference(skill_name: str, reference_path: str) -> str:
-    """加载 Skill 的参考文档（阈值表、最佳实践、配置模板等）。
+    """Load Skill reference doc (thresholds, best practices, config templates, etc.).
 
     Args:
-        skill_name: Skill 名称
-        reference_path: 参考文档路径，如 thresholds.md
+        skill_name: Skill name
+        reference_path: Reference path, e.g. thresholds.md
     """
     if _registry is None:
         return "Error: Skills not initialized"
@@ -64,16 +64,16 @@ async def get_skill_script(
     args: str = "",
     timeout: int = 30,
 ) -> str:
-    """读取或执行 Skill 的脚本。
+    """Read or execute a Skill script.
 
-    execute=True 时执行脚本并返回输出；execute=False 时返回脚本内容。
+    execute=True runs script and returns output; execute=False returns script content.
 
     Args:
-        skill_name: Skill 名称
-        script_path: 脚本路径，如 diagnose.sh
-        execute: 是否执行脚本
-        args: 空格分隔的参数字符串
-        timeout: 执行超时秒数
+        skill_name: Skill name
+        script_path: Script path, e.g. diagnose.sh
+        execute: Whether to execute the script
+        args: Space-separated argument string
+        timeout: Execution timeout in seconds
     """
     if _registry is None:
         return "Error: Skills not initialized"
@@ -93,5 +93,5 @@ async def get_skill_script(
 
 
 def get_skill_tool_functions() -> list:
-    """返回所有 Skill 工具函数列表，供 Agent tools 使用。"""
+    """Return list of all Skill tool functions for Agent tools."""
     return [get_skill_instructions, get_skill_reference, get_skill_script]

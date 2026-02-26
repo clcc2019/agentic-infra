@@ -1,7 +1,7 @@
-"""Maintenance Agent - 运维诊断与故障排查。
+"""Maintenance Agent - Operations diagnosis and troubleshooting.
 
-负责 K8s 集群健康检查、Pod 异常诊断、节点故障分析、
-日志查询分析、链路追踪和告警响应。
+Handles K8s cluster health checks, Pod anomaly diagnosis, node failure analysis,
+log query/analysis, trace correlation, and alert response.
 """
 
 from __future__ import annotations
@@ -14,8 +14,12 @@ from agent_os.skills import is_skills_available
 from agent_os.skills.skill_tools import get_skill_tool_functions
 from agent_os.tools.mcp_registry import get_mcp_registry
 
-DOMAIN_SKILLS = ["k8s-diagnostic"]
-MCP_TAGS = ["monitoring", "logging", "alerting", "tracing", "observability"]
+DOMAIN_SKILLS = ["k8s-diagnostic", "k3s-ops"]
+MCP_TAGS = [
+    "monitoring", "logging", "alerting", "tracing", "observability",
+    "kubernetes", "k8s", "cluster", "pod", "node",
+    "linux", "ssh", "system", "host",
+]
 
 
 def create_maintenance_agent(
@@ -44,7 +48,7 @@ def create_maintenance_agent(
     return Agent(
         agent_id="maintenance-agent",
         name="MaintenanceAgent",
-        role="运维诊断专家",
+        role="Operations Diagnosis Expert",
         model=model or Claude(id="claude-sonnet-4-5"),
         tools=all_tools,
         instructions=[instructions],

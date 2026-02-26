@@ -1,7 +1,7 @@
 """
-Git 操作工具 - 提供克隆、拉取、提交、推送等 Git 命令的 MCP 封装。
+Git operation tools - MCP wrapper for clone, pull, commit, push, etc.
 
-使用 asyncio.create_subprocess_exec 执行 git 命令，支持 HTTPS（含 token）和 SSH。
+Uses asyncio.create_subprocess_exec for git commands, supports HTTPS (with token) and SSH.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def _inject_token_into_url(url: str, token: str | None) -> str:
-    """将 token 注入 HTTPS URL 以支持认证。SSH URL 保持不变。"""
+    """Inject token into HTTPS URL for auth. SSH URL unchanged."""
     if not token or url.startswith("git@"):
         return url
     if "://" in url and "@" not in url.split("://")[1]:
@@ -33,7 +33,7 @@ async def _run_git(
     cwd: str | None = None,
     env: dict[str, str] | None = None,
 ) -> tuple[int, str, str]:
-    """在指定目录执行 git 命令，返回 (returncode, stdout, stderr)。"""
+    """Execute git command in given directory, return (returncode, stdout, stderr)."""
     full_env = os.environ.copy()
     if env:
         full_env.update(env)
@@ -49,85 +49,85 @@ async def _run_git(
     return proc.returncode or 0, stdout.decode("utf-8", errors="replace"), stderr.decode("utf-8", errors="replace")
 
 
-# --- Pydantic 输入模型 ---
+# --- Pydantic input models ---
 
 
 class GitCloneInput(BaseModel):
-    """git_clone 输入参数"""
+    """git_clone input params"""
 
-    repo_url: str = Field(..., description="Git 仓库 URL（HTTPS 或 SSH）")
-    branch: Optional[str] = Field(default=None, description="要克隆的分支，默认使用远程默认分支")
-    target_dir: str = Field(..., description="本地克隆目标目录路径")
-    token: Optional[str] = Field(default=None, description="HTTPS 认证 token，也可用环境变量 GIT_TOKEN")
+    repo_url: str = Field(..., description="Git repo URL (HTTPS or SSH)")
+    branch: Optional[str] = Field(default=None, description="Branch to clone, default remote default")
+    target_dir: str = Field(..., description="Local clone target directory path")
+    token: Optional[str] = Field(default=None, description="HTTPS auth token, or GIT_TOKEN env var")
 
 
 class GitPullInput(BaseModel):
-    """git_pull 输入参数"""
+    """git_pull input params"""
 
-    repo_dir: str = Field(..., description="本地仓库目录路径")
-    branch: Optional[str] = Field(default=None, description="要拉取的分支，默认当前分支")
+    repo_dir: str = Field(..., description="Local repo directory path")
+    branch: Optional[str] = Field(default=None, description="Branch to pull, default current")
 
 
 class GitCommitInput(BaseModel):
-    """git_commit 输入参数"""
+    """git_commit input params"""
 
-    repo_dir: str = Field(..., description="本地仓库目录路径")
-    message: str = Field(..., description="提交信息")
-    files: list[str] = Field(..., description="要暂存并提交的文件路径列表")
+    repo_dir: str = Field(..., description="Local repo directory path")
+    message: str = Field(..., description="Commit message")
+    files: list[str] = Field(..., description="File paths to stage and commit")
 
 
 class GitPushInput(BaseModel):
-    """git_push 输入参数"""
+    """git_push input params"""
 
-    repo_dir: str = Field(..., description="本地仓库目录路径")
-    branch: Optional[str] = Field(default=None, description="要推送的分支，默认当前分支")
-    force: bool = Field(default=False, description="是否强制推送")
+    repo_dir: str = Field(..., description="Local repo directory path")
+    branch: Optional[str] = Field(default=None, description="Branch to push, default current")
+    force: bool = Field(default=False, description="Force push")
 
 
 class GitStatusInput(BaseModel):
-    """git_status 输入参数"""
+    """git_status input params"""
 
-    repo_dir: str = Field(..., description="本地仓库目录路径")
+    repo_dir: str = Field(..., description="Local repo directory path")
 
 
 class GitDiffInput(BaseModel):
-    """git_diff 输入参数"""
+    """git_diff input params"""
 
-    repo_dir: str = Field(..., description="本地仓库目录路径")
-    file_path: Optional[str] = Field(default=None, description="可选，指定文件的 diff")
+    repo_dir: str = Field(..., description="Local repo directory path")
+    file_path: Optional[str] = Field(default=None, description="Optional, diff for specific file")
 
 
 class GitLogInput(BaseModel):
-    """git_log 输入参数"""
+    """git_log input params"""
 
-    repo_dir: str = Field(..., description="本地仓库目录路径")
-    count: int = Field(default=10, ge=1, le=100, description="显示的提交数量")
+    repo_dir: str = Field(..., description="Local repo directory path")
+    count: int = Field(default=10, ge=1, le=100, description="Number of commits to show")
 
 
 class GitCreateBranchInput(BaseModel):
-    """git_create_branch 输入参数"""
+    """git_create_branch input params"""
 
-    repo_dir: str = Field(..., description="本地仓库目录路径")
-    branch_name: str = Field(..., description="新分支名称")
-    from_branch: Optional[str] = Field(default=None, description="基于的分支，默认当前分支")
+    repo_dir: str = Field(..., description="Local repo directory path")
+    branch_name: str = Field(..., description="New branch name")
+    from_branch: Optional[str] = Field(default=None, description="Base branch, default current")
 
 
 class GitCheckoutInput(BaseModel):
-    """git_checkout 输入参数"""
+    """git_checkout input params"""
 
-    repo_dir: str = Field(..., description="本地仓库目录路径")
-    branch: str = Field(..., description="要切换到的分支名")
+    repo_dir: str = Field(..., description="Local repo directory path")
+    branch: str = Field(..., description="Branch name to switch to")
 
 
 def register_git_tools(mcp: FastMCP) -> None:
-    """向 FastMCP 实例注册所有 Git 工具。"""
+    """Register all Git tools to FastMCP instance."""
 
     @mcp.tool(name="git_clone")
     async def git_clone(params: GitCloneInput) -> str:
         """
-        克隆 Git 仓库到本地目录。
+        Clone Git repo to local directory.
 
-        支持 HTTPS（可通过 token 或 GIT_TOKEN 环境变量认证）和 SSH URL。
+        Supports HTTPS (token or GIT_TOKEN env var) and SSH URL.
         """
         try:
             token = params.token or os.environ.get("GIT_TOKEN")
@@ -139,7 +139,7 @@ def register_git_tools(mcp: FastMCP) -> None:
             code, out, err = await _run_git(*args)
             if code != 0:
                 return json.dumps({"success": False, "error": err or out}, ensure_ascii=False, indent=2)
-            return json.dumps({"success": True, "message": f"已克隆到 {params.target_dir}"}, ensure_ascii=False, indent=2)
+            return json.dumps({"success": True, "message": f"Cloned to {params.target_dir}"}, ensure_ascii=False, indent=2)
         except Exception as e:
             logger.exception("git_clone failed")
             return json.dumps({"success": False, "error": str(e)}, ensure_ascii=False, indent=2)
@@ -147,7 +147,7 @@ def register_git_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="git_pull")
     async def git_pull(params: GitPullInput) -> str:
         """
-        拉取远程仓库最新更改到本地。
+        Pull latest changes from remote to local.
         """
         try:
             args = ["pull"]
@@ -164,7 +164,7 @@ def register_git_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="git_commit")
     async def git_commit(params: GitCommitInput) -> str:
         """
-        暂存指定文件并创建提交。
+        Stage specified files and create commit.
         """
         try:
             for f in params.files:
@@ -174,7 +174,7 @@ def register_git_tools(mcp: FastMCP) -> None:
             code, out, err = await _run_git("commit", "-m", params.message, cwd=params.repo_dir)
             if code != 0:
                 return json.dumps({"success": False, "error": err or out}, ensure_ascii=False, indent=2)
-            return json.dumps({"success": True, "message": out or "提交成功"}, ensure_ascii=False, indent=2)
+            return json.dumps({"success": True, "message": out or "Commit successful"}, ensure_ascii=False, indent=2)
         except Exception as e:
             logger.exception("git_commit failed")
             return json.dumps({"success": False, "error": str(e)}, ensure_ascii=False, indent=2)
@@ -182,7 +182,7 @@ def register_git_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="git_push")
     async def git_push(params: GitPushInput) -> str:
         """
-        将本地提交推送到远程仓库。
+        Push local commits to remote.
         """
         try:
             args = ["push"]
@@ -201,7 +201,7 @@ def register_git_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="git_status")
     async def git_status(params: GitStatusInput) -> str:
         """
-        获取仓库的 git status 输出。
+        Get git status output for repo.
         """
         try:
             code, out, err = await _run_git("status", "--short", cwd=params.repo_dir)
@@ -215,7 +215,7 @@ def register_git_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="git_diff")
     async def git_diff(params: GitDiffInput) -> str:
         """
-        显示工作区与暂存区或提交之间的差异。若指定 file_path 则仅显示该文件的 diff。
+        Show diff between working tree and staging/commit. If file_path given, diff that file only.
         """
         try:
             args = ["diff"]
@@ -232,7 +232,7 @@ def register_git_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="git_log")
     async def git_log(params: GitLogInput) -> str:
         """
-        显示最近若干条提交记录。
+        Show recent commit records.
         """
         try:
             code, out, err = await _run_git("log", "-n", str(params.count), "--oneline", cwd=params.repo_dir)
@@ -246,7 +246,7 @@ def register_git_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="git_create_branch")
     async def git_create_branch(params: GitCreateBranchInput) -> str:
         """
-        创建并切换到新分支。
+        Create and switch to new branch.
         """
         try:
             if params.from_branch:
@@ -254,7 +254,7 @@ def register_git_tools(mcp: FastMCP) -> None:
             code, out, err = await _run_git("checkout", "-b", params.branch_name, cwd=params.repo_dir)
             if code != 0:
                 return json.dumps({"success": False, "error": err}, ensure_ascii=False, indent=2)
-            return json.dumps({"success": True, "message": f"已创建并切换到分支 {params.branch_name}"}, ensure_ascii=False, indent=2)
+            return json.dumps({"success": True, "message": f"Created and switched to branch {params.branch_name}"}, ensure_ascii=False, indent=2)
         except Exception as e:
             logger.exception("git_create_branch failed")
             return json.dumps({"success": False, "error": str(e)}, ensure_ascii=False, indent=2)
@@ -262,13 +262,13 @@ def register_git_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="git_checkout")
     async def git_checkout(params: GitCheckoutInput) -> str:
         """
-        切换到指定分支。
+        Switch to specified branch.
         """
         try:
             code, out, err = await _run_git("checkout", params.branch, cwd=params.repo_dir)
             if code != 0:
                 return json.dumps({"success": False, "error": err}, ensure_ascii=False, indent=2)
-            return json.dumps({"success": True, "message": f"已切换到分支 {params.branch}"}, ensure_ascii=False, indent=2)
+            return json.dumps({"success": True, "message": f"Switched to branch {params.branch}"}, ensure_ascii=False, indent=2)
         except Exception as e:
             logger.exception("git_checkout failed")
             return json.dumps({"success": False, "error": str(e)}, ensure_ascii=False, indent=2)

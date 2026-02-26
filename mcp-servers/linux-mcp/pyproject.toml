@@ -1,0 +1,14 @@
+[project]
+name = "linux-mcp"
+version = "0.1.0"
+description = "Linux host operations MCP Server (SSH)"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp[cli]",
+    "asyncssh",
+    "uvicorn",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

@@ -1,11 +1,11 @@
-"""组件部署工作流 - Component Deploy Workflow。
+"""Component Deploy Workflow - generic GitOps component deployment.
 
-通用的 GitOps 组件部署流程：
-1. 克隆/更新 Git 仓库
-2. 更新 Helm Values
-3. 提交并推送变更
-4. 创建/同步 ArgoCD Application
-5. 验证部署结果
+Flow:
+1. Clone/update Git repo
+2. Update Helm Values
+3. Commit and push changes
+4. Create/sync ArgoCD Application
+5. Verify deployment
 """
 
 from __future__ import annotations
@@ -15,16 +15,16 @@ from agno.workflow import Step, StepOutput, Workflow
 
 
 def _build_prepare_repo_fn(infra_deploy_agent: Agent):
-    """构建仓库准备步骤。"""
+    """Build the repo preparation step."""
 
     async def prepare_repo(step_input) -> StepOutput:
         user_input = step_input.input or ""
         response = await infra_deploy_agent.arun(
-            f"用户部署需求: {user_input}\n\n"
-            "请执行以下操作：\n"
-            "1. 克隆或更新基础设施 Git 仓库\n"
-            "2. 确认目标 Chart 路径和当前 values 配置\n"
-            "3. 列出需要修改的配置项\n"
+            f"User deploy requirements: {user_input}\n\n"
+            "Please perform the following:\n"
+            "1. Clone or update the infrastructure Git repo\n"
+            "2. Confirm target Chart path and current values config\n"
+            "3. List config items that need changes\n"
         )
         content = response.content if hasattr(response, "content") else str(response)
         return StepOutput(content=content)
@@ -33,16 +33,16 @@ def _build_prepare_repo_fn(infra_deploy_agent: Agent):
 
 
 def _build_update_values_fn(infra_deploy_agent: Agent):
-    """构建 Values 更新步骤。"""
+    """Build the Values update step."""
 
     async def update_values(step_input) -> StepOutput:
         previous = step_input.previous_step_content or ""
         response = await infra_deploy_agent.arun(
-            f"基于上一步的分析结果：\n{previous[:1000]}\n\n"
-            "请执行以下操作：\n"
-            "1. 根据需求更新 Helm values.yaml\n"
-            "2. 显示变更内容（git diff）\n"
-            "3. 提交变更并推送到远端仓库\n"
+            f"Based on previous step analysis:\n{previous[:1000]}\n\n"
+            "Please perform the following:\n"
+            "1. Update Helm values.yaml per requirements\n"
+            "2. Show changes (git diff)\n"
+            "3. Commit and push to remote repo\n"
         )
         content = response.content if hasattr(response, "content") else str(response)
         return StepOutput(content=content)
@@ -51,16 +51,16 @@ def _build_update_values_fn(infra_deploy_agent: Agent):
 
 
 def _build_sync_argocd_fn(infra_deploy_agent: Agent):
-    """构建 ArgoCD 同步步骤。"""
+    """Build the ArgoCD sync step."""
 
     async def sync_argocd(step_input) -> StepOutput:
         previous = step_input.previous_step_content or ""
         response = await infra_deploy_agent.arun(
-            f"变更已推送到 Git 仓库：\n{previous[:1000]}\n\n"
-            "请执行以下操作：\n"
-            "1. 确认 ArgoCD Application 是否已存在，不存在则创建\n"
-            "2. 触发 ArgoCD 同步\n"
-            "3. 等待同步完成，检查应用状态\n"
+            f"Changes pushed to Git repo:\n{previous[:1000]}\n\n"
+            "Please perform the following:\n"
+            "1. Check if ArgoCD Application exists, create if not\n"
+            "2. Trigger ArgoCD sync\n"
+            "3. Wait for sync completion, check app status\n"
         )
         content = response.content if hasattr(response, "content") else str(response)
         return StepOutput(content=content)
@@ -69,17 +69,17 @@ def _build_sync_argocd_fn(infra_deploy_agent: Agent):
 
 
 def _build_verify_deploy_fn(maintenance_agent: Agent):
-    """构建部署验证步骤。"""
+    """Build the deployment verification step."""
 
     async def verify_deploy(step_input) -> StepOutput:
         previous = step_input.previous_step_content or ""
         response = await maintenance_agent.arun(
-            f"组件已部署：\n{previous[:1000]}\n\n"
-            "请验证：\n"
-            "1. 相关 Pod 是否全部 Running\n"
-            "2. Service 是否正常暴露\n"
-            "3. 如果是监控组件，检查指标是否正常采集\n"
-            "4. 如果是日志组件，检查日志是否正常写入\n"
+            f"Components deployed:\n{previous[:1000]}\n\n"
+            "Please verify:\n"
+            "1. All related Pods are Running\n"
+            "2. Services are properly exposed\n"
+            "3. For monitoring components, check metrics collection\n"
+            "4. For logging components, check log ingestion\n"
         )
         content = response.content if hasattr(response, "content") else str(response)
         return StepOutput(content=content)
@@ -91,41 +91,41 @@ def create_component_deploy_workflow(
     infra_deploy_agent: Agent,
     maintenance_agent: Agent,
 ) -> Workflow:
-    """创建通用组件部署工作流。
+    """Create generic component deploy workflow.
 
-    流程: 仓库准备 → 更新 Values → 提交推送 → ArgoCD 同步 → 验证部署
+    Flow: prepare repo -> update Values -> commit/push -> ArgoCD sync -> verify deploy
     """
     return Workflow(
         name="ComponentDeploy",
-        description="通用 GitOps 组件部署工作流",
+        description="Generic GitOps component deployment workflow",
         steps=[
             Step(
                 name="prepare_repo",
-                description="克隆/更新 Git 仓库，分析部署需求",
+                description="Clone/update Git repo, analyze deploy requirements",
                 executor=_build_prepare_repo_fn(infra_deploy_agent),
                 timeout_seconds=120,
             ),
             Step(
                 name="update_values",
-                description="更新 Helm Values 配置",
+                description="Update Helm Values config",
                 executor=_build_update_values_fn(infra_deploy_agent),
                 requires_confirmation=True,
-                confirmation_message="Values 配置已生成，请确认变更内容后继续提交到 Git 仓库",
+                confirmation_message="Values config generated; confirm changes before committing to Git repo",
                 timeout_seconds=120,
                 add_workflow_history=True,
             ),
             Step(
                 name="sync_argocd",
-                description="创建/同步 ArgoCD Application",
+                description="Create/sync ArgoCD Application",
                 executor=_build_sync_argocd_fn(infra_deploy_agent),
                 requires_confirmation=True,
-                confirmation_message="即将触发 ArgoCD 同步，请确认是否继续？",
+                confirmation_message="About to trigger ArgoCD sync. Confirm to proceed?",
                 timeout_seconds=600,
                 add_workflow_history=True,
             ),
             Step(
                 name="verify_deployment",
-                description="验证组件部署状态",
+                description="Verify component deployment status",
                 executor=_build_verify_deploy_fn(maintenance_agent),
                 timeout_seconds=300,
                 add_workflow_history=True,

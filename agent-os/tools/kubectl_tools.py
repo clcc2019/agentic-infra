@@ -1,6 +1,6 @@
-"""kubectl 操作工具集 - 带审批机制的 K8s 资源操作。
+"""kubectl operations toolkit - K8s resource operations with approval flow.
 
-通过 deploy-mcp-server 执行实际的 kubectl 命令。
+Executes actual kubectl commands via deploy-mcp-server.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ async def _call_deploy_mcp(tool_name: str, arguments: dict) -> dict:
 
 
 def create_kubectl_toolkit():
-    """创建 kubectl 工具集。"""
+    """Create kubectl toolkit."""
 
     async def kubectl_get(
         resource_type: str,
@@ -38,14 +38,14 @@ def create_kubectl_toolkit():
         label_selector: str = "",
         output_format: str = "wide",
     ) -> str:
-        """获取 K8s 资源信息。
+        """Get K8s resource info.
 
         Args:
-            resource_type: 资源类型（pods, deployments, services, nodes 等）
-            name: 资源名称，为空则列出全部
-            namespace: 命名空间
-            label_selector: 标签选择器
-            output_format: 输出格式（wide, yaml, json）
+            resource_type: Resource type (pods, deployments, services, nodes, etc.)
+            name: Resource name; empty lists all
+            namespace: Namespace
+            label_selector: Label selector
+            output_format: Output format (wide, yaml, json)
         """
         result = await _call_deploy_mcp(
             "kubectl_get",
@@ -64,12 +64,12 @@ def create_kubectl_toolkit():
         name: str,
         namespace: str = "default",
     ) -> str:
-        """描述 K8s 资源的详细信息。
+        """Describe detailed info of a K8s resource.
 
         Args:
-            resource_type: 资源类型
-            name: 资源名称
-            namespace: 命名空间
+            resource_type: Resource type
+            name: Resource name
+            namespace: Namespace
         """
         result = await _call_deploy_mcp(
             "kubectl_describe",
@@ -82,12 +82,12 @@ def create_kubectl_toolkit():
         namespace: str = "default",
         dry_run: bool = False,
     ) -> str:
-        """应用 K8s YAML 清单。
+        """Apply K8s YAML manifest.
 
         Args:
-            manifest_yaml: YAML 格式的资源清单内容
-            namespace: 目标命名空间
-            dry_run: 是否仅预览（dry-run=client）
+            manifest_yaml: Manifest content in YAML format
+            namespace: Target namespace
+            dry_run: Preview only (dry-run=client)
         """
         result = await _call_deploy_mcp(
             "kubectl_apply",
@@ -96,11 +96,11 @@ def create_kubectl_toolkit():
         return json.dumps(result, ensure_ascii=False, indent=2)
 
     async def create_namespace(name: str, labels: Optional[dict] = None) -> str:
-        """创建 K8s 命名空间。
+        """Create K8s namespace.
 
         Args:
-            name: 命名空间名称
-            labels: 标签字典
+            name: Namespace name
+            labels: Labels dict
         """
         result = await _call_deploy_mcp(
             "create_namespace",
@@ -114,13 +114,13 @@ def create_kubectl_toolkit():
         namespace: str,
         replicas: int,
     ) -> str:
-        """扩缩容 K8s 资源。
+        """Scale K8s resource.
 
         Args:
-            resource_type: 资源类型（deployment, statefulset）
-            name: 资源名称
-            namespace: 命名空间
-            replicas: 目标副本数
+            resource_type: Resource type (deployment, statefulset)
+            name: Resource name
+            namespace: Namespace
+            replicas: Target replica count
         """
         result = await _call_deploy_mcp(
             "kubectl_scale",

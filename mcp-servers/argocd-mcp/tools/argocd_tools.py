@@ -1,7 +1,8 @@
 """
-ArgoCD MCP 工具实现。
+ArgoCD MCP tool implementation.
 
-提供与 ArgoCD API 交互的完整工具集，包括应用管理、同步、仓库和项目管理。
+Provides a complete toolset for interacting with ArgoCD API, including
+application management, sync, repository and project management.
 """
 
 from __future__ import annotations
@@ -15,20 +16,20 @@ from urllib.parse import quote
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
-# 配置日志
+# Configure logging
 logger = logging.getLogger(__name__)
 
-# 环境变量
+# Environment variables
 ARGOCD_SERVER = os.environ.get("ARGOCD_SERVER", "http://localhost:8080").rstrip("/")
 ARGOCD_AUTH_TOKEN = os.environ.get("ARGOCD_AUTH_TOKEN", "")
 ARGOCD_INSECURE = os.environ.get("ARGOCD_INSECURE", "false").lower() in ("true", "1", "yes")
 
-# HTTP 客户端默认配置
+# HTTP client default config
 DEFAULT_TIMEOUT = 60.0
 
 
 def _get_headers() -> dict[str, str]:
-    """获取 API 请求头，包含认证信息。"""
+    """Get API request headers including auth info."""
     headers = {"Content-Type": "application/json"}
     if ARGOCD_AUTH_TOKEN:
         headers["Authorization"] = f"Bearer {ARGOCD_AUTH_TOKEN}"
@@ -36,7 +37,7 @@ def _get_headers() -> dict[str, str]:
 
 
 def _get_client() -> httpx.AsyncClient:
-    """创建配置好的 httpx 异步客户端。"""
+    """Create configured httpx async client."""
     return httpx.AsyncClient(
         base_url=ARGOCD_SERVER,
         headers=_get_headers(),
@@ -46,7 +47,7 @@ def _get_client() -> httpx.AsyncClient:
 
 
 def _handle_error(e: Exception) -> str:
-    """统一的 API 错误格式化。"""
+    """Unified API error formatting."""
     if isinstance(e, httpx.HTTPStatusError):
         status = e.response.status_code
         try:
@@ -54,161 +55,161 @@ def _handle_error(e: Exception) -> str:
         except Exception:
             body = e.response.text
         if status == 404:
-            return json.dumps({"success": False, "error": "资源未找到，请检查名称是否正确。"})
+            return json.dumps({"success": False, "error": "Resource not found, please check the name."})
         elif status == 403:
-            return json.dumps({"success": False, "error": "权限不足，无法访问该资源。"})
+            return json.dumps({"success": False, "error": "Insufficient permissions to access this resource."})
         elif status == 401:
-            return json.dumps({"success": False, "error": "认证失败，请检查 ARGOCD_AUTH_TOKEN。"})
+            return json.dumps({"success": False, "error": "Authentication failed, please check ARGOCD_AUTH_TOKEN."})
         elif status == 422:
-            return json.dumps({"success": False, "error": f"请求验证失败: {body}"})
-        return json.dumps({"success": False, "error": f"API 请求失败 (HTTP {status})", "details": str(body)})
+            return json.dumps({"success": False, "error": f"Request validation failed: {body}"})
+        return json.dumps({"success": False, "error": f"API request failed (HTTP {status})", "details": str(body)})
     elif isinstance(e, httpx.TimeoutException):
-        return json.dumps({"success": False, "error": "请求超时，请稍后重试。"})
+        return json.dumps({"success": False, "error": "Request timeout, please retry later."})
     elif isinstance(e, httpx.ConnectError):
-        return json.dumps({"success": False, "error": f"连接失败: {str(e)}。请检查 ARGOCD_SERVER。"})
-    return json.dumps({"success": False, "error": f"未预期错误: {type(e).__name__}: {str(e)}"})
+        return json.dumps({"success": False, "error": f"Connection failed: {str(e)}. Please check ARGOCD_SERVER."})
+    return json.dumps({"success": False, "error": f"Unexpected error: {type(e).__name__}: {str(e)}"})
 
 
-# ============== Pydantic 输入模型 ==============
+# ============== Pydantic input models ==============
 
 
 class CreateApplicationInput(BaseModel):
-    """创建 ArgoCD 应用的输入参数。"""
+    """Input params for creating ArgoCD application."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    name: str = Field(..., description="应用名称", min_length=1, max_length=253)
-    project: str = Field(default="default", description="所属项目名称")
-    repo_url: str = Field(..., description="Git/Helm 仓库 URL")
-    target_revision: str = Field(default="HEAD", description="目标分支/标签/提交")
-    path: str = Field(default=".", description="仓库中的路径")
-    destination_server: str = Field(default="https://kubernetes.default.svc", description="目标集群 API Server")
-    destination_namespace: str = Field(default="default", description="目标命名空间")
+    name: str = Field(..., description="Application name", min_length=1, max_length=253)
+    project: str = Field(default="default", description="Project name")
+    repo_url: str = Field(..., description="Git/Helm repo URL")
+    target_revision: str = Field(default="HEAD", description="Target branch/tag/commit")
+    path: str = Field(default=".", description="Path in repo")
+    destination_server: str = Field(default="https://kubernetes.default.svc", description="Target cluster API server")
+    destination_namespace: str = Field(default="default", description="Target namespace")
     sync_policy: Optional[str] = Field(
         default=None,
-        description="同步策略: automated(自动同步) 或 manual(手动同步)，留空为 manual",
+        description="Sync policy: automated or manual, empty=manual",
     )
     helm_values: Optional[str] = Field(
         default=None,
-        description="Helm values 的 JSON 字符串，仅 Helm 应用需要",
+        description="Helm values JSON string, Helm apps only",
     )
 
 
 class SyncApplicationInput(BaseModel):
-    """同步 ArgoCD 应用的输入参数。"""
+    """Input params for syncing ArgoCD application."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    name: str = Field(..., description="应用名称", min_length=1)
-    prune: bool = Field(default=False, description="是否删除未在 Git 中定义的资源")
-    dry_run: bool = Field(default=False, description="是否为演练模式（不实际应用）")
-    force: bool = Field(default=False, description="是否强制同步")
+    name: str = Field(..., description="Application name", min_length=1)
+    prune: bool = Field(default=False, description="Delete resources not defined in Git")
+    dry_run: bool = Field(default=False, description="Dry-run mode (no actual apply)")
+    force: bool = Field(default=False, description="Force sync")
 
 
 class GetApplicationStatusInput(BaseModel):
-    """获取应用状态的输入参数。"""
+    """Input params for getting application status."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    name: str = Field(..., description="应用名称", min_length=1)
+    name: str = Field(..., description="Application name", min_length=1)
 
 
 class ListApplicationsInput(BaseModel):
-    """列出应用的输入参数。"""
+    """Input params for listing applications."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    project: Optional[str] = Field(default=None, description="按项目筛选")
-    namespace: Optional[str] = Field(default=None, description="按应用所在命名空间筛选")
+    project: Optional[str] = Field(default=None, description="Filter by project")
+    namespace: Optional[str] = Field(default=None, description="Filter by application namespace")
 
 
 class DeleteApplicationInput(BaseModel):
-    """删除应用的输入参数。"""
+    """Input params for deleting application."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    name: str = Field(..., description="应用名称", min_length=1)
-    cascade: bool = Field(default=False, description="是否级联删除应用管理的资源")
+    name: str = Field(..., description="Application name", min_length=1)
+    cascade: bool = Field(default=False, description="Cascade delete managed resources")
 
 
 class RollbackApplicationInput(BaseModel):
-    """回滚应用的输入参数。"""
+    """Input params for rolling back application."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    name: str = Field(..., description="应用名称", min_length=1)
-    revision_id: str = Field(..., description="要回滚到的历史版本 ID")
+    name: str = Field(..., description="Application name", min_length=1)
+    revision_id: str = Field(..., description="History revision ID to rollback to")
 
 
 class GetApplicationManifestsInput(BaseModel):
-    """获取应用渲染清单的输入参数。"""
+    """Input params for getting application rendered manifests."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    name: str = Field(..., description="应用名称", min_length=1)
-    revision: Optional[str] = Field(default=None, description="指定 revision，默认使用当前")
+    name: str = Field(..., description="Application name", min_length=1)
+    revision: Optional[str] = Field(default=None, description="Specific revision, default=current")
 
 
 class ManageRepositoryInput(BaseModel):
-    """管理仓库的输入参数。"""
+    """Input params for managing repository."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    action: str = Field(..., description="操作: add, update, delete")
-    repo_url: str = Field(..., description="仓库 URL")
-    username: Optional[str] = Field(default=None, description="用户名（HTTPS）")
-    password: Optional[str] = Field(default=None, description="密码（HTTPS）")
-    ssh_key: Optional[str] = Field(default=None, description="SSH 私钥内容")
-    type: Optional[str] = Field(default="git", description="类型: git 或 helm")
+    action: str = Field(..., description="Action: add, update, delete")
+    repo_url: str = Field(..., description="Repo URL")
+    username: Optional[str] = Field(default=None, description="Username (HTTPS)")
+    password: Optional[str] = Field(default=None, description="Password (HTTPS)")
+    ssh_key: Optional[str] = Field(default=None, description="SSH private key content")
+    type: Optional[str] = Field(default="git", description="Type: git or helm")
 
 
 class ManageProjectInput(BaseModel):
-    """管理项目的输入参数。"""
+    """Input params for managing project."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    action: str = Field(..., description="操作: create, update, delete")
-    name: str = Field(..., description="项目名称", min_length=1)
-    description: Optional[str] = Field(default=None, description="项目描述")
-    source_repos: Optional[list[str]] = Field(default=None, description="允许的源仓库 URL 列表，* 表示全部")
+    action: str = Field(..., description="Action: create, update, delete")
+    name: str = Field(..., description="Project name", min_length=1)
+    description: Optional[str] = Field(default=None, description="Project description")
+    source_repos: Optional[list[str]] = Field(default=None, description="Allowed source repo URLs, * = all")
     destinations: Optional[list[dict[str, str]]] = Field(
         default=None,
-        description="允许部署的目标列表，每项含 server 和 namespace",
+        description="Allowed deployment targets, each with server and namespace",
     )
 
 
 class GetResourceTreeInput(BaseModel):
-    """获取资源树的输入参数。"""
+    """Input params for getting resource tree."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    name: str = Field(..., description="应用名称", min_length=1)
+    name: str = Field(..., description="Application name", min_length=1)
 
 
 class DiffApplicationInput(BaseModel):
-    """对比应用状态的输入参数。"""
+    """Input params for diffing application."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    name: str = Field(..., description="应用名称", min_length=1)
+    name: str = Field(..., description="Application name", min_length=1)
 
 
-# ============== 工具函数实现 ==============
+# ============== Tool function implementations ==============
 
 
 async def create_application(params: CreateApplicationInput) -> str:
     """
-    创建 ArgoCD 应用。
+    Create ArgoCD application.
 
-    根据指定的 Git/Helm 仓库、路径和目标集群创建新的 ArgoCD Application 资源。
-    支持 automated 或 manual 同步策略。
+    Creates a new ArgoCD Application resource from the specified Git/Helm repo,
+    path and target cluster. Supports automated or manual sync policy.
 
     Args:
-        params: 包含 name, project, repo_url, target_revision, path, destination_server,
-                destination_namespace, sync_policy, helm_values 等参数。
+        params: Contains name, project, repo_url, target_revision, path, destination_server,
+                destination_namespace, sync_policy, helm_values, etc.
 
     Returns:
-        JSON 字符串，包含创建结果或错误信息。
+        JSON string with creation result or error info.
     """
     try:
         source: dict[str, Any] = {
@@ -220,7 +221,7 @@ async def create_application(params: CreateApplicationInput) -> str:
             try:
                 source["helm"] = {"values": json.loads(params.helm_values)}
             except json.JSONDecodeError:
-                return json.dumps({"success": False, "error": "helm_values 必须是有效的 JSON 字符串"})
+                return json.dumps({"success": False, "error": "helm_values must be valid JSON"})
 
         application = {
             "metadata": {"name": params.name},
@@ -250,16 +251,16 @@ async def create_application(params: CreateApplicationInput) -> str:
 
 async def sync_application(params: SyncApplicationInput) -> str:
     """
-    同步 ArgoCD 应用。
+    Sync ArgoCD application.
 
-    将应用的期望状态（Git 中定义）同步到目标集群。支持 prune（删除多余资源）、
-    dry_run（演练）和 force（强制覆盖）选项。
+    Syncs desired state (defined in Git) to target cluster. Supports prune (remove
+    excess resources), dry_run (preview), and force (overwrite) options.
 
     Args:
-        params: 包含 name, prune, dry_run, force。
+        params: Contains name, prune, dry_run, force.
 
     Returns:
-        JSON 字符串，包含同步结果或错误信息。
+        JSON string with sync result or error info.
     """
     try:
         name_enc = quote(params.name, safe="")
@@ -282,15 +283,15 @@ async def sync_application(params: SyncApplicationInput) -> str:
 
 async def get_application_status(params: GetApplicationStatusInput) -> str:
     """
-    获取 ArgoCD 应用的健康与同步状态。
+    Get ArgoCD application health and sync status.
 
-    返回应用的 Health Status、Sync Status、最近同步时间等关键信息。
+    Returns key info like Health Status, Sync Status, last sync time, etc.
 
     Args:
-        params: 包含 name。
+        params: Contains name.
 
     Returns:
-        JSON 字符串，包含 health, sync, revision 等状态信息。
+        JSON string with health, sync, revision status info.
     """
     try:
         name_enc = quote(params.name, safe="")
@@ -315,15 +316,15 @@ async def get_application_status(params: GetApplicationStatusInput) -> str:
 
 async def list_applications(params: ListApplicationsInput) -> str:
     """
-    列出 ArgoCD 应用。
+    List ArgoCD applications.
 
-    支持按 project 和 namespace 筛选。不传参数时返回所有可见应用。
+    Supports filtering by project and namespace. Returns all visible apps when no params.
 
     Args:
-        params: 包含 project, namespace（可选）。
+        params: Contains project, namespace (optional).
 
     Returns:
-        JSON 字符串，包含 applications 列表及各项概要信息。
+        JSON string with applications list and summary info.
     """
     try:
         query_params: dict[str, str] = {}
@@ -354,15 +355,15 @@ async def list_applications(params: ListApplicationsInput) -> str:
 
 async def delete_application(params: DeleteApplicationInput) -> str:
     """
-    删除 ArgoCD 应用。
+    Delete ArgoCD application.
 
-    从 ArgoCD 中移除应用。cascade=True 时同时删除应用管理的集群资源。
+    Removes application from ArgoCD. When cascade=True, also deletes managed cluster resources.
 
     Args:
-        params: 包含 name, cascade。
+        params: Contains name, cascade.
 
     Returns:
-        JSON 字符串，包含删除结果或错误信息。
+        JSON string with deletion result or error info.
     """
     try:
         name_enc = quote(params.name, safe="")
@@ -372,7 +373,7 @@ async def delete_application(params: DeleteApplicationInput) -> str:
                 "DELETE", f"/api/v1/applications/{name_enc}", params=query_params
             )
             resp.raise_for_status()
-            return json.dumps({"success": True, "message": f"应用 {params.name} 已删除"}, indent=2, ensure_ascii=False)
+            return json.dumps({"success": True, "message": f"Application {params.name} deleted"}, indent=2, ensure_ascii=False)
     except Exception as e:
         logger.exception("delete_application failed")
         return _handle_error(e)
@@ -380,22 +381,22 @@ async def delete_application(params: DeleteApplicationInput) -> str:
 
 async def rollback_application(params: RollbackApplicationInput) -> str:
     """
-    回滚 ArgoCD 应用到指定历史版本。
+    Rollback ArgoCD application to a specified history revision.
 
-    将应用回滚到之前的某个 sync revision。revision_id 可从应用历史中获取。
+    Rolls back to a previous sync revision. revision_id can be obtained from application history.
 
     Args:
-        params: 包含 name, revision_id。
+        params: Contains name, revision_id.
 
     Returns:
-        JSON 字符串，包含回滚结果或错误信息。
+        JSON string with rollback result or error info.
     """
     try:
         name_enc = quote(params.name, safe="")
         try:
             rev_id = int(params.revision_id)
         except ValueError:
-            return json.dumps({"success": False, "error": "revision_id 必须是数字"})
+            return json.dumps({"success": False, "error": "revision_id must be a number"})
         body = {"id": rev_id}
         async with _get_client() as client:
             resp = await client.post(f"/api/v1/applications/{name_enc}/rollback", json=body)
@@ -409,15 +410,15 @@ async def rollback_application(params: RollbackApplicationInput) -> str:
 
 async def get_application_manifests(params: GetApplicationManifestsInput) -> str:
     """
-    获取 ArgoCD 应用渲染后的清单。
+    Get ArgoCD application rendered manifests.
 
-    返回经 ArgoCD 渲染的 Kubernetes 资源清单（YAML/JSON），可指定 revision。
+    Returns ArgoCD-rendered Kubernetes resource manifests (YAML/JSON). Can specify revision.
 
     Args:
-        params: 包含 name, revision（可选）。
+        params: Contains name, revision (optional).
 
     Returns:
-        JSON 字符串，包含 manifests 或错误信息。
+        JSON string with manifests or error info.
     """
     try:
         name_enc = quote(params.name, safe="")
@@ -436,15 +437,15 @@ async def get_application_manifests(params: GetApplicationManifestsInput) -> str
 
 async def manage_repository(params: ManageRepositoryInput) -> str:
     """
-    管理 ArgoCD 仓库（添加/更新/删除）。
+    Manage ArgoCD repository (add/update/delete).
 
-    支持 Git 和 Helm 仓库的添加、更新和删除，可配置 HTTPS 或 SSH 认证。
+    Supports adding, updating, deleting Git and Helm repos with HTTPS or SSH auth.
 
     Args:
-        params: 包含 action(add/update/delete), repo_url, username, password, ssh_key, type。
+        params: Contains action(add/update/delete), repo_url, username, password, ssh_key, type.
 
     Returns:
-        JSON 字符串，包含操作结果或错误信息。
+        JSON string with operation result or error info.
     """
     try:
         repo_payload: dict[str, Any] = {
@@ -468,7 +469,7 @@ async def manage_repository(params: ManageRepositoryInput) -> str:
                 repo_enc = quote(params.repo_url, safe="")
                 resp = await client.delete(f"/api/v1/repositories/{repo_enc}")
             else:
-                return json.dumps({"success": False, "error": f"未知操作: {params.action}，应为 add/update/delete"})
+                return json.dumps({"success": False, "error": f"Unknown action: {params.action}, should be add/update/delete"})
             resp.raise_for_status()
             data = resp.json() if resp.content else {}
             return json.dumps({"success": True, "data": data}, indent=2, ensure_ascii=False)
@@ -479,15 +480,15 @@ async def manage_repository(params: ManageRepositoryInput) -> str:
 
 async def manage_project(params: ManageProjectInput) -> str:
     """
-    管理 ArgoCD 项目（创建/更新/删除）。
+    Manage ArgoCD project (create/update/delete).
 
-    ArgoCD Project 用于控制应用可使用的仓库和目标集群。
+    ArgoCD Project controls which repos and target clusters applications can use.
 
     Args:
-        params: 包含 action(create/update/delete), name, description, source_repos, destinations。
+        params: Contains action(create/update/delete), name, description, source_repos, destinations.
 
     Returns:
-        JSON 字符串，包含操作结果或错误信息。
+        JSON string with operation result or error info.
     """
     try:
         async with _get_client() as client:
@@ -519,7 +520,7 @@ async def manage_project(params: ManageProjectInput) -> str:
                 name_enc = quote(params.name, safe="")
                 resp = await client.delete(f"/api/v1/projects/{name_enc}")
             else:
-                return json.dumps({"success": False, "error": f"未知操作: {params.action}，应为 create/update/delete"})
+                return json.dumps({"success": False, "error": f"Unknown action: {params.action}, should be create/update/delete"})
             resp.raise_for_status()
             data = resp.json() if resp.content else {}
             return json.dumps({"success": True, "data": data}, indent=2, ensure_ascii=False)
@@ -530,15 +531,15 @@ async def manage_project(params: ManageProjectInput) -> str:
 
 async def get_resource_tree(params: GetResourceTreeInput) -> str:
     """
-    获取 ArgoCD 应用的资源树。
+    Get ArgoCD application resource tree.
 
-    返回应用管理的 Kubernetes 资源的树形结构，便于了解部署拓扑。
+    Returns tree structure of Kubernetes resources managed by the application for deployment topology.
 
     Args:
-        params: 包含 name。
+        params: Contains name.
 
     Returns:
-        JSON 字符串，包含资源树结构或错误信息。
+        JSON string with resource tree structure or error info.
     """
     try:
         name_enc = quote(params.name, safe="")
@@ -554,15 +555,15 @@ async def get_resource_tree(params: GetResourceTreeInput) -> str:
 
 async def diff_application(params: DiffApplicationInput) -> str:
     """
-    对比 ArgoCD 应用的期望状态与实时状态。
+    Diff ArgoCD application desired vs live state.
 
-    返回 live 与 desired 状态的差异，用于排查同步问题。
+    Returns differences between live and desired state for sync troubleshooting.
 
     Args:
-        params: 包含 name。
+        params: Contains name.
 
     Returns:
-        JSON 字符串，包含 ResourceDiff 列表或错误信息。
+        JSON string with ResourceDiff list or error info.
     """
     try:
         name_enc = quote(params.name, safe="")
@@ -577,20 +578,20 @@ async def diff_application(params: DiffApplicationInput) -> str:
         return _handle_error(e)
 
 
-# ============== 工具注册 ==============
+# ============== Tool registration ==============
 
 
 def register_tools(mcp: Any) -> None:
     """
-    将 ArgoCD 工具注册到 FastMCP 实例。
+    Register ArgoCD tools to FastMCP instance.
 
     Args:
-        mcp: FastMCP 实例
+        mcp: FastMCP instance
     """
     mcp.tool(
         name="create_application",
         annotations={
-            "title": "创建 ArgoCD 应用",
+            "title": "Create ArgoCD application",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -601,7 +602,7 @@ def register_tools(mcp: Any) -> None:
     mcp.tool(
         name="sync_application",
         annotations={
-            "title": "同步 ArgoCD 应用",
+            "title": "Sync ArgoCD application",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -612,7 +613,7 @@ def register_tools(mcp: Any) -> None:
     mcp.tool(
         name="get_application_status",
         annotations={
-            "title": "获取应用状态",
+            "title": "Get application status",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -623,7 +624,7 @@ def register_tools(mcp: Any) -> None:
     mcp.tool(
         name="list_applications",
         annotations={
-            "title": "列出 ArgoCD 应用",
+            "title": "List ArgoCD applications",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -634,7 +635,7 @@ def register_tools(mcp: Any) -> None:
     mcp.tool(
         name="delete_application",
         annotations={
-            "title": "删除 ArgoCD 应用",
+            "title": "Delete ArgoCD application",
             "readOnlyHint": False,
             "destructiveHint": True,
             "idempotentHint": False,
@@ -645,7 +646,7 @@ def register_tools(mcp: Any) -> None:
     mcp.tool(
         name="rollback_application",
         annotations={
-            "title": "回滚 ArgoCD 应用",
+            "title": "Rollback ArgoCD application",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -656,7 +657,7 @@ def register_tools(mcp: Any) -> None:
     mcp.tool(
         name="get_application_manifests",
         annotations={
-            "title": "获取应用清单",
+            "title": "Get application manifests",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -667,7 +668,7 @@ def register_tools(mcp: Any) -> None:
     mcp.tool(
         name="manage_repository",
         annotations={
-            "title": "管理 ArgoCD 仓库",
+            "title": "Manage ArgoCD repository",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -678,7 +679,7 @@ def register_tools(mcp: Any) -> None:
     mcp.tool(
         name="manage_project",
         annotations={
-            "title": "管理 ArgoCD 项目",
+            "title": "Manage ArgoCD project",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -689,7 +690,7 @@ def register_tools(mcp: Any) -> None:
     mcp.tool(
         name="get_resource_tree",
         annotations={
-            "title": "获取应用资源树",
+            "title": "Get application resource tree",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -700,7 +701,7 @@ def register_tools(mcp: Any) -> None:
     mcp.tool(
         name="diff_application",
         annotations={
-            "title": "对比应用期望与实时状态",
+            "title": "Diff application desired vs live state",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,

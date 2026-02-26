@@ -1,12 +1,12 @@
 # =============================================================================
-# Kafka (Bitnami) - Helm Chart 参数模板
+# Kafka (Bitnami) - Helm Chart parameter template
 # =============================================================================
-# 参考: https://github.com/bitnami/charts/tree/main/bitnami/kafka
+# Reference: https://github.com/bitnami/charts/tree/main/bitnami/kafka
 #
-# 注: Bitnami Kafka 默认使用 KRaft 模式 (Kafka 4.x)，不再依赖 ZooKeeper
-# 若需 ZooKeeper 模式，请考虑 Strimzi Kafka 或旧版 Bitnami chart
+# Note: Bitnami Kafka uses KRaft mode (Kafka 4.x) by default, no ZooKeeper
+# For ZooKeeper mode, use Strimzi Kafka or older Bitnami chart
 #
-# [Agent 必填区] - AI Agent 需根据用户需求填写以下配置项
+# [Agent required] - AI Agent fills these per user requirements
 # =============================================================================
 
 global:
@@ -15,28 +15,28 @@ global:
   defaultStorageClass: ""
 
 # -----------------------------------------------------------------------------
-# [Agent 必填] 集群模式 (KRaft)
+# [Agent required] Cluster mode (KRaft)
 # -----------------------------------------------------------------------------
-# Bitnami 支持两种节点类型:
-# 1. Controller+Broker 合一: controller.replicaCount > 0, broker.replicaCount = 0
-# 2. 分离: controller.controllerOnly=true, broker.replicaCount > 0
-# 推荐: 合一模式，3 节点即可满足多数场景
+# Bitnami supports two node types:
+# 1. Controller+Broker combined: controller.replicaCount > 0, broker.replicaCount = 0
+# 2. Separated: controller.controllerOnly=true, broker.replicaCount > 0
+# Recommended: combined mode, 3 nodes for most scenarios
 # -----------------------------------------------------------------------------
 
-# KRaft Cluster ID (首次部署可留空自动生成；重用 PVC 时需保持一致)
+# KRaft Cluster ID (leave empty for auto-generate on first deploy; keep same when reusing PVC)
 clusterId: ""
 # existingKraftSecret: ""
 
 # -----------------------------------------------------------------------------
-# Controller 节点 (兼 Broker 时即 Kafka 节点)
+# Controller node (when combined with Broker = Kafka node)
 # -----------------------------------------------------------------------------
 controller:
-  # [Agent 必填] 节点数，KRaft 建议 3 或 5 (奇数)
+  # [Agent required] Node count, KRaft recommends 3 or 5 (odd)
   # small: 1 | medium: 3 | large: 5
   replicaCount: 3
-  # 设为 true 则部署纯 controller，需配合 broker.replicaCount > 0
+  # Set true for pure controller, needs broker.replicaCount > 0
   controllerOnly: false
-  # [Agent 必填] 持久化
+  # [Agent required] Persistence
   persistence:
     enabled: true
     # small: 8Gi | medium: 20Gi | large: 50Gi+
@@ -44,18 +44,18 @@ controller:
     storageClass: ""
     accessModes:
       - ReadWriteOnce
-  # [Agent 必填] 资源
+  # [Agent required] Resources
   resources: {}
   resourcesPreset: "small"
-  # 或: limits: { cpu: "1", memory: 1Gi }, requests: { cpu: 250m, memory: 512Mi }
+  # Or: limits: { cpu: "1", memory: 1Gi }, requests: { cpu: 250m, memory: 512Mi }
 
 # -----------------------------------------------------------------------------
-# Broker 节点 (controllerOnly=true 时使用)
+# Broker node (when controllerOnly=true)
 # -----------------------------------------------------------------------------
 broker:
-  # 合一模式下为 0
+  # 0 in combined mode
   replicaCount: 0
-  # large 分离模式示例: replicaCount: 3
+  # large separated mode example: replicaCount: 3
   persistence:
     enabled: true
     size: 20Gi
@@ -64,9 +64,9 @@ broker:
   resourcesPreset: "small"
 
 # -----------------------------------------------------------------------------
-# [Agent 必填] 认证 (SASL)
+# [Agent required] Auth (SASL)
 # -----------------------------------------------------------------------------
-# 生产环境建议启用 SASL_PLAINTEXT 或 SASL_SSL
+# Production should use SASL_PLAINTEXT or SASL_SSL
 listeners:
   client:
     protocol: SASL_PLAINTEXT
@@ -81,47 +81,47 @@ listeners:
 sasl:
   interBrokerMechanism: PLAIN
   controllerMechanism: PLAIN
-  # [Agent 必填] 客户端用户与密码
+  # [Agent required] Client users and passwords
   client:
     users:
       - user1
     passwords: ""
-  # [Agent 可选] 使用已有 Secret
+  # [Agent optional] Use existing Secret
   # existingSecret: kafka-sasl-credentials
 
 # -----------------------------------------------------------------------------
-# [Agent 可选] Topic 配置
+# [Agent optional] Topic config
 # -----------------------------------------------------------------------------
-# Bitnami chart 不直接创建 Topic，需通过 Kafka Admin API 或 Helm post-install
-# 可在 extraDeploy 或 init 脚本中创建
-# 示例: kafka-topics --create --topic my-topic --partitions 3 --replication-factor 2
+# Bitnami chart does not create Topics; use Kafka Admin API or Helm post-install
+# Can create in extraDeploy or init script
+# Example: kafka-topics --create --topic my-topic --partitions 3 --replication-factor 2
 # -----------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------
-# [Agent 必填] Prometheus 指标导出
+# [Agent required] Prometheus metrics export
 # -----------------------------------------------------------------------------
 metrics:
   jmx:
     enabled: true
-    # JMX 端口暴露给 Prometheus
+    # JMX port for Prometheus
     containerPorts:
       metrics: 5556
-  # [Agent 可选] ServiceMonitor (需 Prometheus Operator，且 metrics.jmx.enabled=true)
+  # [Agent optional] ServiceMonitor (needs Prometheus Operator, metrics.jmx.enabled=true)
   serviceMonitor:
     enabled: true
-    # namespace: ""  # Prometheus 所在命名空间
+    # namespace: ""  # Prometheus namespace
 
 # -----------------------------------------------------------------------------
-# [Agent 可选] TLS
+# [Agent optional] TLS
 # -----------------------------------------------------------------------------
 tls:
   enabled: false
-  # listeners 改为 SASL_SSL 或 SSL 时需配置
+  # Needed when listeners use SASL_SSL or SSL
 
 # -----------------------------------------------------------------------------
-# sizing 示例
+# Sizing examples
 # -----------------------------------------------------------------------------
-# small:  controller 1 副本, 8Gi, SASL 可选
-# medium: controller 3 副本, 20Gi, SASL 推荐 (默认)
-# large:  controller 5 或 controllerOnly+broker 分离, 50Gi+, SASL_SSL
+# small:  controller 1 replica, 8Gi, SASL optional
+# medium: controller 3 replicas, 20Gi, SASL recommended (default)
+# large:  controller 5 or controllerOnly+broker separated, 50Gi+, SASL_SSL
 # =============================================================================

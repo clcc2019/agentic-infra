@@ -1,4 +1,4 @@
-"""Skills Layer — 按需注入匹配到的 Skill 内容到 prompt。"""
+"""Skills Layer - inject matched Skill content into prompt on demand."""
 
 import logging
 from agent_os.skills.registry import get_registry
@@ -9,28 +9,28 @@ MAX_SKILL_CONTENT_LENGTH = 4000
 
 
 def _compress_skill_content(content: str) -> str:
-    """压缩 Skill 内容以适应 token 限制。"""
+    """Compress Skill content to fit token limits."""
     if len(content) <= MAX_SKILL_CONTENT_LENGTH:
         return content
-    return content[:MAX_SKILL_CONTENT_LENGTH] + "\n\n...(内容已截断，使用 get_skill_instructions 获取完整版本)"
+    return content[:MAX_SKILL_CONTENT_LENGTH] + "\n\n...(content truncated, use get_skill_instructions for full version)"
 
 
 def _load_skill_content(skill_name: str) -> str | None:
-    """加载 Skill 的 SKILL.md body 内容。"""
+    """Load SKILL.md body content for a Skill."""
     registry = get_registry()
     return registry.get_instructions(skill_name)
 
 
 def build_skills_layer(available_skills: list[str]) -> str:
-    """构建 Skills prompt 层。
+    """Build Skills prompt layer.
 
-    将匹配到的 Skill 内容内联到 system prompt 中。
+    Inlines matched Skill content into system prompt.
     """
     if not available_skills:
         return ""
 
-    sections = ["## 已激活的 Skills\n"]
-    sections.append("以下 Skills 与当前任务相关，请参考其中的指导步骤：\n")
+    sections = ["## Active Skills\n"]
+    sections.append("The following Skills are relevant to the current task; follow their guidance:\n")
 
     loaded_count = 0
     for skill_name in available_skills:
@@ -47,10 +47,10 @@ def build_skills_layer(available_skills: list[str]) -> str:
     if loaded_count == 0:
         return ""
 
-    sections.append("### Skills 执行指南")
-    sections.append("1. 优先按上述 Skill 指令中的步骤执行")
-    sections.append("2. 使用 `get_skill_script(skill_name, script, execute=True)` 采集实时数据")
-    sections.append("3. 使用 `get_skill_reference(skill_name, ref)` 获取阈值和配置参考")
-    sections.append("4. 如需更多详情，使用 `get_skill_instructions(skill_name)` 获取完整指令")
+    sections.append("### Skills Execution Guide")
+    sections.append("1. Execute steps from the Skill instructions above first")
+    sections.append("2. Use `get_skill_script(skill_name, script, execute=True)` to collect live data")
+    sections.append("3. Use `get_skill_reference(skill_name, ref)` for thresholds and config reference")
+    sections.append("4. Use `get_skill_instructions(skill_name)` for full instructions when needed")
 
     return "\n".join(sections)

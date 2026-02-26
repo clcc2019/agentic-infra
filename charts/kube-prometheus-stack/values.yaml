@@ -1,12 +1,12 @@
 # =============================================================================
-# Kube Prometheus Stack - 监控采集端
+# Kube Prometheus Stack - metrics collection
 # =============================================================================
-# 本 Stack 仅负责采集指标，通过 remote_write 发送到 VictoriaMetrics
-# 不启用 Prometheus 本地存储，不部署 Grafana (使用 VM Stack 的 Grafana)
+# This Stack collects metrics only, sends via remote_write to VictoriaMetrics
+# No local Prometheus storage, no Grafana (use VM Stack's Grafana)
 #
-# 参考: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack
+# Reference: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack
 #
-# [Agent 必填区] - AI Agent 需根据用户需求填写以下配置项
+# [Agent required] - AI Agent fills these per user requirements
 # =============================================================================
 
 nameOverride: ""
@@ -14,18 +14,18 @@ fullnameOverride: ""
 namespaceOverride: ""
 
 # -----------------------------------------------------------------------------
-# [Agent 必填] Prometheus - remote_write 到 VictoriaMetrics
+# [Agent required] Prometheus - remote_write to VictoriaMetrics
 # -----------------------------------------------------------------------------
-# Prometheus 仅作采集器，数据远程写入 VM，不保留本地
+# Prometheus as collector only; data written remotely to VM, no local retention
 # -----------------------------------------------------------------------------
 
 prometheus:
   enabled: true
   prometheusSpec:
-    # [Agent 必填] 禁用本地存储，仅使用 remote_write
-    # storageSpec 留空或设为 {} 表示不持久化
+    # [Agent required] Disable local storage, use remote_write only
+    # storageSpec empty or {} = no persistence
     storageSpec: {}
-    # 若需临时缓冲可启用:
+    # Enable for temporary buffer if needed:
     # storageSpec:
     #   volumeClaimTemplate:
     #     spec:
@@ -33,13 +33,13 @@ prometheus:
     #         requests:
     #           storage: 10Gi
 
-    # [Agent 必填] remote_write 目标 - VictoriaMetrics
+    # [Agent required] remote_write target - VictoriaMetrics
     remoteWrite:
-      # [Agent 必填] 替换为实际 VictoriaMetrics 命名空间与 release 名称
+      # [Agent required] Replace with actual VictoriaMetrics namespace and release name
       - url: "http://vmsingle-vmsingle.monitoring.svc.cluster.local:8428/api/v1/write"
-      # VMCluster 示例:
+      # VMCluster example:
       # - url: "http://vminsert-vmcluster.monitoring.svc.cluster.local:8480/insert/0/prometheus/api/v1/write"
-      # 可添加队列与重试配置:
+      # Add queue and retry config:
       #   queueConfig:
       #     capacity: 10000
       #     maxShards: 50
@@ -47,10 +47,10 @@ prometheus:
     remoteWriteDefault:
       name: victoriametrics
 
-    # 副本数 (通常 1 即可，采集端)
+    # Replicas (usually 1 for collector)
     replicas: 1
 
-    # [Agent 可选] 资源限制
+    # [Agent optional] Resource limits
     resources:
       limits:
         cpu: 1000m
@@ -59,34 +59,34 @@ prometheus:
         cpu: 200m
         memory: 512Mi
 
-    # ServiceMonitor 选择器 - 采集常见组件
+    # ServiceMonitor selector - collect common components
     serviceMonitorSelectorNilUsesHelmValues: false
     serviceMonitorSelector: {}
     serviceMonitorNamespaceSelector: {}
 
-    # PodMonitor 选择器
+    # PodMonitor selector
     podMonitorSelectorNilUsesHelmValues: false
     podMonitorSelector: {}
     podMonitorNamespaceSelector: {}
 
-    # 采集间隔
+    # Scrape interval
     scrapeInterval: 30s
     evaluationInterval: 30s
 
-    # 保留时长 (remote_write 模式下可设短，本地不保留)
+    # Retention (can be short in remote_write mode, no local retention)
     retention: 2h
     retentionSize: 500MB
 
 # -----------------------------------------------------------------------------
-# Grafana - 禁用 (使用 VictoriaMetrics Stack 的 Grafana)
+# Grafana - disabled (use VictoriaMetrics Stack's Grafana)
 # -----------------------------------------------------------------------------
 grafana:
   enabled: false
 
 # -----------------------------------------------------------------------------
-# Alertmanager - 可选启用
+# Alertmanager - optional
 # -----------------------------------------------------------------------------
-# 若使用 VMAlert，可禁用；否则保留用于接收 PrometheusRule 告警
+# If using VMAlert, disable; otherwise keep for PrometheusRule alerts
 alertmanager:
   enabled: true
   alertmanagerSpec:
@@ -100,7 +100,7 @@ alertmanager:
         memory: 64Mi
 
 # -----------------------------------------------------------------------------
-# 默认告警规则 (PrometheusRule)
+# Default alert rules (PrometheusRule)
 # -----------------------------------------------------------------------------
 defaultRules:
   create: true
@@ -142,42 +142,42 @@ defaultRules:
   runbookUrl: https://runbooks.prometheus-operator.dev/runbooks
 
 # -----------------------------------------------------------------------------
-# Node Exporter - 节点指标
+# Node Exporter - node metrics
 # -----------------------------------------------------------------------------
 prometheus-node-exporter:
   enabled: true
-  # [Agent 可选] 资源
+  # [Agent optional] Resources
   resources: {}
-  # 需采集的挂载点 (可选)
+  # Mount points to collect (optional)
   # extraArgs:
   #   - --path.procfs=/host/proc
   #   - --path.sysfs=/host/sys
   #   - --path.rootfs=/host/root
 
 # -----------------------------------------------------------------------------
-# Kube State Metrics - K8s 对象指标
+# Kube State Metrics - K8s object metrics
 # -----------------------------------------------------------------------------
 kube-state-metrics:
   enabled: true
   resources: {}
 
 # -----------------------------------------------------------------------------
-# ServiceMonitor - 常见组件
+# ServiceMonitor - common components
 # -----------------------------------------------------------------------------
-# 通过 prometheus-operator 的 default 选择器会自动发现带 prometheus.io/scrape 的 Service
-# 或通过 ServiceMonitor CRD 定义。以下为 kube-prometheus-stack 内置的采集对象:
+# prometheus-operator default selector auto-discovers Service with prometheus.io/scrape
+# or via ServiceMonitor CRD. Below are kube-prometheus-stack built-in targets:
 # - kube-apiserver
 # - kubelet
 # - coredns
-# - etcd (若可访问)
+# - etcd (if accessible)
 # - kube-controller-manager
 # - kube-scheduler
-# 等。默认已包含，通常无需额外配置。
+# etc. Included by default, usually no extra config needed.
 # -----------------------------------------------------------------------------
 
-# [Agent 可选] 额外 PrometheusRule
+# [Agent optional] Additional PrometheusRule
 additionalPrometheusRulesMap: {}
-# 示例:
+# Example:
 # my-rules:
 #   groups:
 #     - name: my-alerts
@@ -187,9 +187,9 @@ additionalPrometheusRulesMap: {}
 #           for: 5m
 
 # -----------------------------------------------------------------------------
-# sizing 示例
+# Sizing examples
 # -----------------------------------------------------------------------------
 # small:  Prometheus 500Mi memory, 200m CPU
-# medium: Prometheus 2Gi memory, 1 CPU (默认)
-# large:  Prometheus 4Gi+ memory, 2 CPU, 考虑增加 replicas
+# medium: Prometheus 2Gi memory, 1 CPU (default)
+# large:  Prometheus 4Gi+ memory, 2 CPU, consider more replicas
 # =============================================================================

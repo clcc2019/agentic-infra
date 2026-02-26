@@ -32,6 +32,8 @@ services:
       ARGOCD_MCP_URL: http://argocd-mcp:8082/mcp
       DEPLOY_MCP_URL: http://deploy-mcp:8083/mcp
       GITOPS_MCP_URL: http://gitops-mcp:8084/mcp
+      LINUX_MCP_URL: http://linux-mcp:8085/mcp
+      K8S_MCP_URL: http://k8s-mcp:8086/mcp
       AGENT_OS_CORS_ORIGINS: http://localhost:3000,http://portal:3000
     depends_on:
       postgres:
@@ -75,6 +77,30 @@ services:
       MCP_PORT: "8084"
     volumes:
       - gitops-workdir:/workdir
+
+  # Linux MCP Server (SSH)
+  linux-mcp:
+    build:
+      context: ../mcp-servers/linux-mcp
+    ports:
+      - "8085:8085"
+    environment:
+      LINUX_HOSTS: ${LINUX_HOSTS:-}
+      SSH_DEFAULT_USER: ${SSH_DEFAULT_USER:-root}
+      SSH_DEFAULT_KEY_PATH: /root/.ssh/id_rsa
+    volumes:
+      - ${HOME}/.ssh:/root/.ssh:ro
+
+  # K8s MCP Server (apiserver)
+  k8s-mcp:
+    build:
+      context: ../mcp-servers/k8s-mcp
+    ports:
+      - "8086:8086"
+    environment:
+      KUBECONFIG: /root/.kube/config
+    volumes:
+      - ${HOME}/.kube:/root/.kube:ro
 
   # Web Portal
   portal:

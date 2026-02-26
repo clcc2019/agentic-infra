@@ -1,7 +1,7 @@
-"""Logging Agent - 日志系统管理与分析。
+"""Logging Agent - Logging system management and analysis.
 
-负责 VictoriaLogs 日志查询、日志采集配置管理、
-日志告警规则和日志保留策略管理。
+Handles VictoriaLogs query, log collection config management,
+log alert rules, and retention policy management.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def create_logging_agent(
     return Agent(
         agent_id="logging-agent",
         name="LoggingAgent",
-        role="日志系统专家",
+        role="Logging System Expert",
         model=model or DeepSeek(id="deepseek-chat"),
         tools=all_tools,
         instructions=[instructions],

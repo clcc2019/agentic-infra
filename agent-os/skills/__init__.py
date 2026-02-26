@@ -1,17 +1,17 @@
 """
-Skills 模块 - 渐进式加载的 Agent 诊断/运维技能。
+Skills module - progressively loaded Agent diagnosis/ops skills.
 
-集成模式（参考 xops-agent）：
-1. Registry 自动发现 SKILL.md，加载 name + description
-2. 按 query 关键词匹配相关 Skills
-3. 匹配到的 Skill 内容注入 Agent system prompt
-4. Skill 工具函数（instructions/reference/script）注册到 Agent tools
+Integration pattern (ref: xops-agent):
+1. Registry auto-discovers SKILL.md, loads name + description
+2. Match relevant Skills by query keywords
+3. Matched Skill content injected into Agent system prompt
+4. Skill tool functions (instructions/reference/script) registered to Agent tools
 
-使用方式:
+Usage:
     from agent_os.skills import get_skill_registry, match_skills_for_query
 
     registry = get_skill_registry()
-    matched = match_skills_for_query("集群初始化部署 ArgoCD")
+    matched = match_skills_for_query("cluster bootstrap deploy ArgoCD")
     summary = registry.get_skills_summary()
 """
 
@@ -28,10 +28,10 @@ from agent_os.skills.registry import (
 
 logger = logging.getLogger(__name__)
 
-# 默认 Skills 搜索目录：项目内 skills/ + ~/.cursor/skills/
+# Default Skills search dirs: project skills/ + ~/.cursor/skills/
 _DEFAULT_SKILLS_DIRS = [
-    Path(__file__).parent,  # agent-os/skills/ 下的内置 skills
-    Path.home() / ".cursor" / "skills",  # Cursor 全局 skills
+    Path(__file__).parent,  # built-in skills under agent-os/skills/
+    Path.home() / ".cursor" / "skills",  # Cursor global skills
 ]
 
 

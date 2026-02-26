@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class ClusterConfig(BaseSettings):
-    """单个集群的连接配置。"""
+    """Connection configuration for a single cluster."""
 
     name: str = ""
     kubeconfig: str = ""
@@ -17,7 +17,7 @@ class ClusterConfig(BaseSettings):
 
 
 class ModelConfig(BaseSettings):
-    """模型分配策略。"""
+    """Model allocation strategy."""
 
     reasoning_model: str = "claude-sonnet-4-5"
     lightweight_model: str = "deepseek-chat"
@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     argocd_mcp_url: str = "http://localhost:8082/mcp"
     deploy_mcp_url: str = "http://localhost:8083/mcp"
     gitops_mcp_url: str = "http://localhost:8084/mcp"
+    linux_mcp_url: str = "http://localhost:8085/mcp"
+    k8s_mcp_url: str = "http://localhost:8086/mcp"
 
     # ArgoCD
     argocd_server: str = ""
@@ -79,17 +81,17 @@ class Settings(BaseSettings):
     # Skills
     enable_skills: bool = Field(
         default=True,
-        description="启用 Skills 功能（按需加载运维知识，优化 token 使用）",
+        description="Enable Skills (on-demand load ops knowledge, optimize token usage)",
     )
     skills_extra_dirs: str = Field(
         default="",
-        description="额外 Skills 目录路径（逗号分隔），默认已包含 agent-os/skills/ 和 ~/.cursor/skills/",
+        description="Additional Skills directory paths (comma-separated); default includes agent-os/skills/ and ~/.cursor/skills/",
     )
 
-    # MCP 可插拔配置
+    # MCP pluggable config
     mcp_config_path: str = Field(
         default="mcp_servers.yaml",
-        description="MCP Servers 声明式配置文件路径（YAML），支持相对路径和绝对路径",
+        description="MCP Servers declarative config file path (YAML); supports relative and absolute paths",
     )
 
     @property

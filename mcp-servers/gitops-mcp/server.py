@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-GitOps MCP Server - 提供 Git 操作和 Kubernetes 清单生成的 MCP 工具。
+GitOps MCP Server - MCP tools for Git operations and Kubernetes manifest generation.
 
-支持 Git 克隆、拉取、提交、推送等操作，以及 Helm values 更新、
-ArgoCD Application/ApplicationSet 清单生成、Namespace 清单生成等。
+Supports Git clone, pull, commit, push, etc., plus Helm values updates,
+ArgoCD Application/ApplicationSet manifest generation, Namespace manifest generation.
 """
 
 import sys
 from pathlib import Path
 
-# 确保 tools 模块可从脚本所在目录导入
+# Ensure tools module is importable from script directory
 _script_dir = Path(__file__).resolve().parent
 if str(_script_dir) not in sys.path:
     sys.path.insert(0, str(_script_dir))

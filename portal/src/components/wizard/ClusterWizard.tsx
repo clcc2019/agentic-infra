@@ -9,10 +9,10 @@ interface WizardStep {
 }
 
 const STEPS: WizardStep[] = [
-  { id: "cluster", title: "集群连接", description: "配置目标 Kubernetes 集群" },
-  { id: "components", title: "组件选择", description: "选择要部署的基础设施组件" },
-  { id: "config", title: "参数配置", description: "配置组件参数和资源规格" },
-  { id: "review", title: "确认部署", description: "预览并确认部署计划" },
+  { id: "cluster", title: "Cluster Connection", description: "Configure target Kubernetes cluster" },
+  { id: "components", title: "Component Selection", description: "Select infrastructure components to deploy" },
+  { id: "config", title: "Configuration", description: "Configure component parameters and resource sizing" },
+  { id: "review", title: "Review & Deploy", description: "Preview and confirm deployment plan" },
 ];
 
 interface ClusterConfig {
@@ -60,20 +60,20 @@ export function ClusterWizard() {
 
   const handleDeploy = useCallback(async () => {
     setDeploying(true);
-    setDeployLog(["正在连接 AgentOS..."]);
+    setDeployLog(["Connecting to AgentOS..."]);
 
     const selectedComponents = Object.entries(components)
       .filter(([, v]) => v)
       .map(([k]) => k);
 
-    const deployRequest = `请执行集群初始化部署：
-集群名称: ${clusterConfig.name}
-集群 Context: ${clusterConfig.context || "default"}
-部署组件: ${selectedComponents.join(", ")}
-规格配置: ${sizing.profile}
+    const deployRequest = `Please execute cluster initialization deployment:
+Cluster name: ${clusterConfig.name}
+Cluster context: ${clusterConfig.context || "default"}
+Components to deploy: ${selectedComponents.join(", ")}
+Sizing profile: ${sizing.profile}
 StorageClass: ${sizing.storageClass || "default"}
 
-请按照 ClusterBootstrap 工作流依次部署所有选中的组件。`;
+Please deploy all selected components following the ClusterBootstrap workflow.`;
 
     try {
       const response = await fetch(`${AGENT_OS_URL}/workflows/ClusterBootstrap/runs`, {
@@ -82,7 +82,7 @@ StorageClass: ${sizing.storageClass || "default"}
         body: JSON.stringify({ message: deployRequest, stream: true }),
       });
 
-      if (!response.ok) throw new Error(`部署请求失败: ${response.status}`);
+      if (!response.ok) throw new Error(`Deployment request failed: ${response.status}`);
 
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
@@ -107,11 +107,11 @@ StorageClass: ${sizing.storageClass || "default"}
           }
         }
       }
-      setDeployLog((prev) => [...prev, "--- 部署流程完成 ---"]);
+      setDeployLog((prev) => [...prev, "--- Deployment completed ---"]);
     } catch (error) {
       setDeployLog((prev) => [
         ...prev,
-        `[错误] ${error instanceof Error ? error.message : "部署失败"}`,
+        `[Error] ${error instanceof Error ? error.message : "Deployment failed"}`,
       ]);
     } finally {
       setDeploying(false);
@@ -171,32 +171,32 @@ StorageClass: ${sizing.storageClass || "default"}
         {currentStep === 0 && (
           <div className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">集群名称</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Cluster Name</label>
               <input
                 type="text"
                 value={clusterConfig.name}
                 onChange={(e) => setClusterConfig({ ...clusterConfig, name: e.target.value })}
-                placeholder="如: k8s-prod"
+                placeholder="e.g. k8s-prod"
                 className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Kubeconfig 内容</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Kubeconfig Content</label>
               <textarea
                 value={clusterConfig.kubeconfig}
                 onChange={(e) => setClusterConfig({ ...clusterConfig, kubeconfig: e.target.value })}
-                placeholder="粘贴 kubeconfig YAML 内容..."
+                placeholder="Paste kubeconfig YAML content..."
                 rows={6}
                 className="w-full resize-none rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-3 py-2.5 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Context（可选）</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Context (optional)</label>
               <input
                 type="text"
                 value={clusterConfig.context}
                 onChange={(e) => setClusterConfig({ ...clusterConfig, context: e.target.value })}
-                placeholder="默认使用 current-context"
+                placeholder="Uses current-context by default"
                 className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
               />
             </div>
@@ -207,10 +207,10 @@ StorageClass: ${sizing.storageClass || "default"}
         {currentStep === 1 && (
           <div className="space-y-3">
             {[
-              { key: "argocd" as const, name: "ArgoCD", desc: "GitOps 持续交付引擎" },
-              { key: "victoriaMetrics" as const, name: "VictoriaMetrics Stack", desc: "指标存储 + VMAgent + VMAlert + Grafana" },
-              { key: "kubePrometheus" as const, name: "kube-prometheus-stack", desc: "指标采集器（node-exporter + kube-state-metrics）" },
-              { key: "victoriaLogs" as const, name: "VictoriaLogs", desc: "日志存储 + 采集器" },
+              { key: "argocd" as const, name: "ArgoCD", desc: "GitOps continuous delivery engine" },
+              { key: "victoriaMetrics" as const, name: "VictoriaMetrics Stack", desc: "Metrics storage + VMAgent + VMAlert + Grafana" },
+              { key: "kubePrometheus" as const, name: "kube-prometheus-stack", desc: "Metrics collection (node-exporter + kube-state-metrics)" },
+              { key: "victoriaLogs" as const, name: "VictoriaLogs", desc: "Log storage + collectors" },
             ].map((comp) => (
               <label
                 key={comp.key}
@@ -239,7 +239,7 @@ StorageClass: ${sizing.storageClass || "default"}
         {currentStep === 2 && (
           <div className="space-y-4">
             <div>
-              <label className="mb-2 block text-xs font-medium text-[var(--text-secondary)]">资源规格</label>
+              <label className="mb-2 block text-xs font-medium text-[var(--text-secondary)]">Resource Sizing</label>
               <div className="grid grid-cols-3 gap-3">
                 {(["small", "medium", "large"] as const).map((p) => (
                   <button
@@ -267,7 +267,7 @@ StorageClass: ${sizing.storageClass || "default"}
                 type="text"
                 value={sizing.storageClass}
                 onChange={(e) => setSizing({ ...sizing, storageClass: e.target.value })}
-                placeholder="如: ceph-rbd（留空使用 default）"
+                placeholder="e.g. ceph-rbd (leave empty for default)"
                 className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
               />
             </div>
@@ -278,14 +278,14 @@ StorageClass: ${sizing.storageClass || "default"}
         {currentStep === 3 && (
           <div className="space-y-4">
             <div className="rounded-lg bg-[var(--bg-tertiary)] p-4 text-sm">
-              <div className="mb-3 font-medium">部署计划</div>
+              <div className="mb-3 font-medium">Deployment Plan</div>
               <table className="w-full text-xs">
                 <tbody className="divide-y divide-[var(--border-primary)]">
-                  <tr><td className="py-1.5 text-[var(--text-muted)]">集群</td><td>{clusterConfig.name || "-"}</td></tr>
-                  <tr><td className="py-1.5 text-[var(--text-muted)]">规格</td><td className="capitalize">{sizing.profile}</td></tr>
+                  <tr><td className="py-1.5 text-[var(--text-muted)]">Cluster</td><td>{clusterConfig.name || "-"}</td></tr>
+                  <tr><td className="py-1.5 text-[var(--text-muted)]">Profile</td><td className="capitalize">{sizing.profile}</td></tr>
                   <tr><td className="py-1.5 text-[var(--text-muted)]">StorageClass</td><td>{sizing.storageClass || "default"}</td></tr>
                   <tr>
-                    <td className="py-1.5 text-[var(--text-muted)]">组件</td>
+                    <td className="py-1.5 text-[var(--text-muted)]">Components</td>
                     <td>
                       {Object.entries(components).filter(([, v]) => v).map(([k]) => (
                         <span key={k} className="mr-2 inline-block rounded bg-[var(--accent)]/10 px-2 py-0.5 text-[10px] text-[var(--accent)]">
@@ -311,7 +311,7 @@ StorageClass: ${sizing.storageClass || "default"}
                 onClick={handleDeploy}
                 className="w-full rounded-lg bg-[var(--accent)] py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
               >
-                开始部署
+                Start Deployment
               </button>
             )}
           </div>
@@ -325,7 +325,7 @@ StorageClass: ${sizing.storageClass || "default"}
           disabled={currentStep === 0}
           className="rounded-lg border border-[var(--border-primary)] px-6 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
         >
-          上一步
+          Previous
         </button>
         {currentStep < STEPS.length - 1 && (
           <button
@@ -333,7 +333,7 @@ StorageClass: ${sizing.storageClass || "default"}
             disabled={!canNext}
             className="rounded-lg bg-[var(--accent)] px-6 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-40"
           >
-            下一步
+            Next
           </button>
         )}
       </div>

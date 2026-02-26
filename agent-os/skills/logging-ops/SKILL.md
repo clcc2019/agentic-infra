@@ -1,86 +1,86 @@
 ---
 name: logging-ops
 description: |
-  日志运维技能。用于 VictoriaLogs LogsQL 查询、Pod 日志分析、错误模式识别、日志系统运维。
+  Log operations skill. For VictoriaLogs LogsQL queries, Pod log analysis, error pattern recognition, and log system operations.
   触发场景：日志查询、日志分析、VictoriaLogs 运维、错误排查、日志模式、fluent-bit 配置。
 allowed-tools: query_pod_logs query_loki_logs analyze_tempo_trace
 ---
 
-# 日志运维指南
+# Log Operations Guide
 
-## VictoriaLogs 查询语法 (LogsQL)
+## VictoriaLogs Query Syntax (LogsQL)
 
-### 基础查询
+### Basic Queries
 ```logsql
-# 按命名空间查询
+# Query by namespace
 k8s_cluster:k8s-prod namespace:default
 
-# 按 Pod 名称查询（支持正则）
+# Query by Pod name (supports regex)
 k8s_cluster:k8s-prod pod:~"nginx.*"
 
-# 关键词过滤
+# Keyword filter
 k8s_cluster:k8s-prod namespace:production error
 
-# 精确短语匹配
+# Exact phrase match
 k8s_cluster:k8s-prod "connection refused"
 
-# 排除模式
+# Exclude pattern
 k8s_cluster:k8s-prod error NOT "health check"
 ```
 
-### 高级查询
+### Advanced Queries
 ```logsql
-# 多条件组合
+# Multi-condition combination
 k8s_cluster:k8s-prod namespace:production container:app error OR exception
 
-# 正则匹配日志内容
+# Regex match log content
 k8s_cluster:k8s-prod ~"OOM|OutOfMemory|killed process"
 
-# 按容器过滤
+# Filter by container
 k8s_cluster:k8s-prod pod:my-app container:sidecar
 ```
 
-## 日志分析流程
+## Log Analysis Workflow
 
-### 1. 错误日志分析
-1. 查询最近 1 小时的 error/exception 日志
-2. 按错误类型分组统计
-3. 识别错误模式（是否重复、是否集中在某个 Pod）
-4. 关联 Pod 状态和事件
-5. 给出根因分析和建议
+### 1. Error Log Analysis
+1. Query error/exception logs from the last 1 hour
+2. Group and count by error type
+3. Identify error patterns (repeated, concentrated in a Pod)
+4. Correlate Pod status and events
+5. Provide root cause analysis and recommendations
 
-### 2. 性能日志分析
-1. 搜索 slow/timeout/latency 相关日志
-2. 提取响应时间数据
-3. 识别慢请求的共性（同一接口、同一数据库查询等）
-4. 关联当时的资源使用率
-5. 定位性能瓶颈
+### 2. Performance Log Analysis
+1. Search for slow/timeout/latency related logs
+2. Extract response time data
+3. Identify common traits of slow requests (same endpoint, same DB query, etc.)
+4. Correlate with resource usage at that time
+5. Locate performance bottlenecks
 
-### 3. 应用启动日志分析
-1. 查询 Pod 最近重启前后的日志
-2. 搜索 panic/fatal/killed/OOM 关键词
-3. 检查启动顺序和依赖服务连通性
-4. 分析 readiness/liveness probe 失败日志
+### 3. Application Startup Log Analysis
+1. Query Pod logs around recent restarts
+2. Search for panic/fatal/killed/OOM keywords
+3. Check startup order and dependency service connectivity
+4. Analyze readiness/liveness probe failure logs
 
-## 集群标签映射
+## Cluster Label Mapping
 
-| 集群名称 | k8s_cluster 标签值 |
-|----------|-------------------|
-| 生产集群 | k8s-prod |
-| 计算集群 | k8s-hpc |
-| 腾讯云集群 | tke-apcpa-prod |
-| LLM 集群 | k8s-llm |
-| 智能语音集群 | k8s-cce |
-| 阿里云集群 | k8s-ack |
+| Cluster Name | k8s_cluster Label |
+|--------------|-------------------|
+| Production | k8s-prod |
+| Compute | k8s-hpc |
+| Tencent Cloud | tke-apcpa-prod |
+| LLM | k8s-llm |
+| Intelligent Voice | k8s-cce |
+| Alibaba Cloud | k8s-ack |
 
-## 日志采集器运维
+## Log Collector Operations
 
-### fluent-bit 常见问题
-- 内存溢出：检查 buffer 配置，限制 Mem_Buf_Limit
-- 日志丢失：检查 backpressure，增加 Retry_Limit
-- 解析失败：检查 Parser 配置是否匹配日志格式
+### fluent-bit Common Issues
+- Memory overflow: Check buffer config, limit Mem_Buf_Limit
+- Log loss: Check backpressure, increase Retry_Limit
+- Parse failure: Check Parser config matches log format
 
-### vector 常见问题
-- 高 CPU：检查 transform 中是否有复杂正则
-- 连接断开：检查 VictoriaLogs 端点可达性
-- 数据延迟：检查 batch 和 buffer 配置
+### vector Common Issues
+- High CPU: Check for complex regex in transforms
+- Connection drops: Check VictoriaLogs endpoint reachability
+- Data delay: Check batch and buffer configuration

@@ -1,7 +1,7 @@
 """
-命令执行工具模块 - 用于异步执行 helm 和 kubectl 命令。
+Command execution tools module - async execution of helm and kubectl commands.
 
-提供统一的命令执行、错误处理和 JSON 响应格式化。
+Provides unified command execution, error handling and JSON response formatting.
 """
 
 from __future__ import annotations
@@ -22,33 +22,33 @@ async def run_command(
     input_data: str | None = None,
 ) -> dict[str, Any]:
     """
-    异步执行 Shell 命令并返回结构化结果。
+    Execute shell command asynchronously and return structured result.
 
     Args:
-        *args: 命令及其参数，如 ('helm', 'install', 'my-release', 'bitnami/nginx')
-        context: 可选的 Kubernetes context，用于多集群场景 (--context)
-        timeout: 命令超时时间（秒）
-        input_data: 可选的 stdin 输入数据（如 YAML manifest）
+        *args: Command and args, e.g. ('helm', 'install', 'my-release', 'bitnami/nginx')
+        context: Optional Kubernetes context for multi-cluster (--context)
+        timeout: Command timeout in seconds
+        input_data: Optional stdin input (e.g. YAML manifest)
 
     Returns:
-        包含 success, stdout, stderr, return_code, error 的 JSON 格式字典
+        Dict with success, stdout, stderr, return_code, error
     """
     cmd = list(args)
     env = os.environ.copy()
 
-    # 支持 KUBECONFIG 环境变量
+    # Support KUBECONFIG env var
     kubeconfig = env.get("KUBECONFIG")
     if kubeconfig:
         env["KUBECONFIG"] = kubeconfig
 
-    # 注入 context 参数以支持多集群
+    # Inject context param for multi-cluster
     if context:
         if cmd[0] == "helm":
-            # helm 使用 --kube-context
+            # helm uses --kube-context
             cmd.insert(1, "--kube-context")
             cmd.insert(2, context)
         elif cmd[0] == "kubectl":
-            # kubectl 使用 --context
+            # kubectl uses --context
             cmd.insert(1, "--context")
             cmd.insert(2, context)
 
@@ -78,7 +78,7 @@ async def run_command(
         }
 
         if not result["success"]:
-            result["error"] = stderr_str or stdout_str or f"命令退出码: {proc.returncode}"
+            result["error"] = stderr_str or stdout_str or f"Command exit code: {proc.returncode}"
             logger.warning("Command failed: %s", result["error"])
 
         return result
@@ -89,7 +89,7 @@ async def run_command(
             "return_code": -1,
             "stdout": "",
             "stderr": "",
-            "error": f"命令执行超时 ({timeout} 秒)",
+            "error": f"Command timeout ({timeout} seconds)",
         }
     except FileNotFoundError as e:
         return {
@@ -97,7 +97,7 @@ async def run_command(
             "return_code": -1,
             "stdout": "",
             "stderr": str(e),
-            "error": f"命令未找到: {cmd[0]}. 请确保已安装并加入 PATH",
+            "error": f"Command not found: {cmd[0]}. Ensure it is installed and in PATH",
         }
     except Exception as e:
         logger.exception("Unexpected error executing command")
@@ -106,18 +106,18 @@ async def run_command(
             "return_code": -1,
             "stdout": "",
             "stderr": str(e),
-            "error": f"执行异常: {type(e).__name__}: {e}",
+            "error": f"Execution error: {type(e).__name__}: {e}",
         }
 
 
 def format_json_response(data: dict[str, Any]) -> str:
     """
-    将结果格式化为 JSON 字符串。
+    Format result as JSON string.
 
     Args:
-        data: 要序列化的字典
+        data: Dict to serialize
 
     Returns:
-        格式化的 JSON 字符串
+        Formatted JSON string
     """
     return json.dumps(data, ensure_ascii=False, indent=2)

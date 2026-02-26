@@ -1,24 +1,24 @@
-# MCP Servers 可插拔配置
+# MCP Servers pluggable configuration
 #
-# 每个 MCP Server 声明为一个独立条目，Agent 启动时自动发现并连接。
-# 新增 MCP Server 只需在此文件添加条目，无需修改 Agent 代码。
+# Each MCP Server is declared as a separate entry. Agents discover and connect at startup.
+# To add a new MCP Server, add an entry here; no code changes required.
 #
-# 字段说明：
-#   name:             唯一标识（用于代码引用和日志）
-#   url:              MCP Server 的 HTTP 端点地址
-#   description:      功能描述（会注入 Agent prompt，帮助 LLM 理解何时使用）
-#   enabled:          是否启用（false 则跳过连接）
-#   tags:             分类标签（用于 get_mcp_tools_by_tags 查询）
-#   trigger_keywords: 触发关键词（用于 get_tools_for_query 智能匹配）
-#   tool_name_prefix: 工具名前缀（避免不同 Server 工具名冲突）
-#   timeout:          请求超时秒数
-#   max_retries:      失败重试次数
+# Field descriptions:
+#   name:             Unique identifier (for code reference and logs)
+#   url:              MCP Server HTTP endpoint
+#   description:      Function description (injected into Agent prompt, helps LLM know when to use)
+#   enabled:          Whether enabled (false skips connection)
+#   tags:             Category tags (for get_mcp_tools_by_tags query)
+#   trigger_keywords: Trigger keywords (for get_tools_for_query smart matching) - keep in Chinese for query matching
+#   tool_name_prefix: Tool name prefix (avoid name conflicts across Servers)
+#   timeout:          Request timeout in seconds
+#   max_retries:      Retry count on failure
 
 servers:
-  # ── 可观测性分析（已有） ──────────────────────────────────
+  # ── Observability analysis (existing) ──────────────────────────────────
   - name: aianalysis
     url: ${AIANALYSIS_MCP_URL:-http://localhost:8081/mcp}
-    description: 可观测性分析 — Prometheus 指标查询、Pod 状态分析、日志查询、告警管理、链路追踪
+    description: Observability analysis — Prometheus metrics, Pod status analysis, log queries, alert management, tracing
     enabled: true
     tags: [monitoring, logging, alerting, tracing, observability]
     trigger_keywords:
@@ -39,7 +39,7 @@ servers:
   # ── ArgoCD GitOps ──────────────────────────────────────
   - name: argocd
     url: ${ARGOCD_MCP_URL:-http://localhost:8082/mcp}
-    description: ArgoCD GitOps 管理 — 应用创建/同步/回滚、仓库管理、项目管理
+    description: ArgoCD GitOps management — application create/sync/rollback, repository management, project management
     enabled: true
     tags: [deploy, gitops, argocd]
     trigger_keywords:
@@ -51,10 +51,10 @@ servers:
       - rollback
       - sync
 
-  # ── K8s 部署操作 ───────────────────────────────────────
+  # ── K8s deployment operations ───────────────────────────────────────
   - name: deploy
     url: ${DEPLOY_MCP_URL:-http://localhost:8083/mcp}
-    description: Kubernetes 部署操作 — Helm 安装/升级/回滚、kubectl 资源管理
+    description: Kubernetes deployment — Helm install/upgrade/rollback, kubectl resource management
     enabled: true
     tags: [deploy, helm, kubectl, kubernetes]
     trigger_keywords:
@@ -69,10 +69,10 @@ servers:
       - 扩缩容
       - scale
 
-  # ── GitOps 仓库操作 ────────────────────────────────────
+  # ── GitOps repository operations ────────────────────────────────────
   - name: gitops
     url: ${GITOPS_MCP_URL:-http://localhost:8084/mcp}
-    description: GitOps 仓库操作 — Git 克隆/提交/推送、Helm values 更新、ArgoCD 清单生成
+    description: GitOps repository — Git clone/commit/push, Helm values update, ArgoCD manifest generation
     enabled: true
     tags: [gitops, git, manifest]
     trigger_keywords:
@@ -84,10 +84,60 @@ servers:
       - 清单
       - manifest
 
-  # ── 示例：自定义 MCP Server（默认禁用） ─────────────────
+  # ── Linux host operations (SSH) ──────────────────────────────
+  - name: linux
+    url: ${LINUX_MCP_URL:-http://localhost:8085/mcp}
+    description: Linux host operations — SSH remote execution, system info collection, service management, log viewing, file ops, network checks
+    enabled: true
+    tags: [linux, ssh, system, host]
+    trigger_keywords:
+      - Linux
+      - 主机
+      - SSH
+      - 服务器
+      - 系统信息
+      - 磁盘
+      - 内存
+      - CPU
+      - 进程
+      - 服务管理
+      - systemctl
+      - reboot
+      - 重启
+      - 安装
+      - 脚本
+      - k3s 部署
+      - 集群搭建
+
+  # ── Kubernetes cluster operations (apiserver direct) ─────────────────
+  - name: kubernetes
+    url: ${K8S_MCP_URL:-http://localhost:8086/mcp}
+    description: Kubernetes cluster operations — Pod/Node/Namespace/Event/Resource CRUD, exec, logs, scale
+    enabled: true
+    tags: [kubernetes, k8s, cluster, pod, node]
+    trigger_keywords:
+      - Pod
+      - Node
+      - 节点
+      - 命名空间
+      - Deployment
+      - StatefulSet
+      - Service
+      - ConfigMap
+      - Secret
+      - 扩缩容
+      - scale
+      - exec
+      - 集群操作
+      - kubectl
+      - k8s
+      - cordon
+      - drain
+
+  # ── Example: custom MCP Server (disabled by default) ─────────────────
   # - name: custom-ops
   #   url: http://localhost:8085/mcp
-  #   description: 自定义运维工具
+  #   description: Custom operations tools
   #   enabled: false
   #   tags: [custom]
   #   trigger_keywords: [自定义, custom]

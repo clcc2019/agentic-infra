@@ -1,12 +1,12 @@
 """
-Prompts 模块 - 分层 prompt 构建器。
+Prompts module - layered prompt builder.
 
-层次结构：
-1. Identity Layer — 角色定义
-2. Behavior Layer — 行为规则
-3. Tools Layer — 工具使用策略
-4. Skills Layer — 按需注入的 Skill 指令
-5. Context Layer — 运行时上下文
+Layer structure:
+1. Identity Layer - role definition
+2. Behavior Layer - behavior rules
+3. Tools Layer - tool usage strategy
+4. Skills Layer - on-demand Skill instructions
+5. Context Layer - runtime context
 """
 
 from agent_os.prompts.builder import PromptBuilder

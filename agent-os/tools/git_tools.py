@@ -1,6 +1,6 @@
-"""Git 操作工具集 - GitOps 仓库管理。
+"""Git operations toolkit - GitOps repository management.
 
-通过 gitops-mcp-server 执行 Git 操作和 Manifest 生成。
+Executes Git operations and Manifest generation via gitops-mcp-server.
 """
 
 from __future__ import annotations
@@ -29,14 +29,14 @@ async def _call_gitops_mcp(tool_name: str, arguments: dict) -> dict:
 
 
 def create_git_toolkit():
-    """创建 Git/GitOps 工具集。"""
+    """Create Git/GitOps toolkit."""
 
     async def git_clone_repo(repo_url: str, branch: str = "main") -> str:
-        """克隆 Git 仓库到本地工作目录。
+        """Clone a Git repository to local workspace.
 
         Args:
-            repo_url: Git 仓库 URL
-            branch: 分支名称
+            repo_url: Git repository URL
+            branch: Branch name
         """
         result = await _call_gitops_mcp(
             "git_clone",
@@ -45,14 +45,14 @@ def create_git_toolkit():
         return json.dumps(result, ensure_ascii=False, indent=2)
 
     async def update_helm_values(repo_dir: str, chart_path: str, updates: dict) -> str:
-        """更新 Helm values.yaml 中的配置值。
+        """Update config values in Helm values.yaml.
 
-        支持嵌套路径，如 "server.resources.requests.memory": "4Gi"
+        Supports nested paths, e.g. "server.resources.requests.memory": "4Gi"
 
         Args:
-            repo_dir: 仓库本地路径
-            chart_path: values.yaml 相对路径
-            updates: 要更新的键值对字典
+            repo_dir: Local repository path
+            chart_path: Relative path to values.yaml
+            updates: Key-value dict to update
         """
         result = await _call_gitops_mcp(
             "update_helm_values",
@@ -71,18 +71,18 @@ def create_git_toolkit():
         auto_sync: bool = True,
         helm_values: Optional[dict] = None,
     ) -> str:
-        """生成 ArgoCD Application YAML 清单。
+        """Generate ArgoCD Application YAML manifest.
 
         Args:
-            name: Application 名称
+            name: Application name
             project: ArgoCD Project
-            repo_url: Git 仓库 URL
-            path: Chart 在仓库中的路径
-            revision: Git 修订（分支/tag/commit）
-            destination_server: 目标集群 API Server
-            destination_namespace: 目标命名空间
-            auto_sync: 是否启用自动同步
-            helm_values: Helm values 覆盖
+            repo_url: Git repository URL
+            path: Chart path in repository
+            revision: Git revision (branch/tag/commit)
+            destination_server: Target cluster API Server
+            destination_namespace: Target namespace
+            auto_sync: Enable auto sync
+            helm_values: Helm values override
         """
         sync_policy = "automated" if auto_sync else "manual"
         result = await _call_gitops_mcp(
@@ -107,13 +107,13 @@ def create_git_toolkit():
         files: Optional[list[str]] = None,
         branch: str = "",
     ) -> str:
-        """提交并推送变更到远端仓库。
+        """Commit and push changes to remote repository.
 
         Args:
-            repo_dir: 仓库本地路径
-            message: 提交信息
-            files: 要提交的文件列表，为空则提交所有变更
-            branch: 推送的分支
+            repo_dir: Local repository path
+            message: Commit message
+            files: File list to commit; empty means all changes
+            branch: Branch to push
         """
         commit_result = await _call_gitops_mcp(
             "git_commit",

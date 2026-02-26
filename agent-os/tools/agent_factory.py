@@ -1,14 +1,14 @@
 """
-Agent 动态工厂 — 根据 query 自动组装 MCP 工具 + Skills + Prompt。
+Agent dynamic factory - assemble MCP tools + Skills + Prompt from query.
 
-核心思想（参考 xops-agent DiagnosisAgent._create_agent）：
-1. 分析 query，匹配相关 Skills
-2. 从 MCPRegistry 选取相关 MCP 工具集
-3. PromptBuilder 注入匹配到的 Skill 内容
-4. 组合 MCP tools + Skill tools → Agent.tools
+Core idea (ref: xops-agent DiagnosisAgent._create_agent):
+1. Analyze query, match relevant Skills
+2. Select relevant MCP tool set from MCPRegistry
+3. PromptBuilder injects matched Skill content
+4. Combine MCP tools + Skill tools -> Agent.tools
 
-这使得 Agent 不再硬绑定到某几个 MCP Server，
-而是根据用户意图动态发现和组装。
+Agents are no longer hard-bound to specific MCP Servers;
+instead they dynamically discover and assemble by user intent.
 """
 
 from __future__ import annotations
@@ -37,25 +37,25 @@ def resolve_tools_for_query(
     max_skills: int = 3,
 ) -> tuple[list[Any], str]:
     """
-    根据 query 自动解析 MCP 工具 + Skills，返回 (tools_list, instructions_str)。
+    Auto-resolve MCP tools + Skills from query, return (tools_list, instructions_str).
 
     Args:
-        query: 用户查询（用于匹配 Skills 和 MCP）
-        mcp_registry: MCP 注册中心（None 则用全局单例）
-        role: Agent 角色（用于 PromptBuilder）
-        enable_skills: 是否启用 Skills
-        extra_mcp_tools: 额外的 MCPTools（兼容旧模式直接传入）
-        domain_skills: 领域默认 Skills（不依赖 query 匹配，强制加载）
-        max_skills: 最大匹配 Skill 数
+        query: User query (for matching Skills and MCP)
+        mcp_registry: MCP registry (None uses global singleton)
+        role: Agent role (for PromptBuilder)
+        enable_skills: Whether to enable Skills
+        extra_mcp_tools: Extra MCPTools (backward-compat for direct pass)
+        domain_skills: Domain default Skills (loaded without query match)
+        max_skills: Max matched Skill count
 
     Returns:
-        (all_tools, instructions) — 工具列表 + 构建好的 prompt
+        (all_tools, instructions) - tool list + built prompt
     """
     registry = mcp_registry or get_mcp_registry()
     builder = PromptBuilder(role=role)
     all_tools: list[Any] = []
 
-    # ── Step 1: MCP 工具 ──────────────────────────────────────
+    # ── Step 1: MCP tools ──────────────────────────────────────
     if query:
         matched_mcp = registry.get_tools_for_query(query)
     else:
@@ -70,7 +70,7 @@ def resolve_tools_for_query(
                 all_tools.append(t)
                 seen.add(id(t))
 
-    # ── Step 2: Skills ──────────────────────────────────────────
+    # ── Step 2: Skills ─────────────────────────────────────────
     matched_skills: list[str] = []
     if enable_skills and is_skills_available():
         if query:
@@ -85,12 +85,12 @@ def resolve_tools_for_query(
             builder.with_skills(matched_skills)
             all_tools.extend(get_skill_tool_functions())
 
-    # ── Step 3: MCP 状态摘要注入 prompt ────────────────────────
+    # ── Step 3: MCP status summary into prompt ────────────────────
     mcp_summary = registry.get_summary()
     if mcp_summary:
         builder.add_instructions(mcp_summary)
 
-    # ── Step 4: Skills 摘要注入 prompt ─────────────────────────
+    # ── Step 4: Skills summary into prompt ───────────────────────
     if enable_skills and is_skills_available():
         skill_reg = get_skill_registry()
         skills_summary = skill_reg.get_skills_summary()
@@ -123,10 +123,10 @@ def create_dynamic_agent(
     **agent_kwargs,
 ) -> Agent:
     """
-    创建一个动态组装了 MCP + Skills 的 Agent。
+    Create a dynamically assembled Agent with MCP + Skills.
 
-    相比静态 Agent（硬编码 tools 和 instructions），
-    动态 Agent 根据 query 自动发现最相关的工具和知识。
+    Unlike static Agents (hardcoded tools and instructions),
+    dynamic Agents auto-discover the most relevant tools and knowledge by query.
     """
     all_tools, instructions = resolve_tools_for_query(
         query=query,

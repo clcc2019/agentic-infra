@@ -10,10 +10,10 @@ import { AGENTS, TEAMS } from "@/lib/agui-client";
 type Page = "chat" | "dashboard" | "wizard" | "approval";
 
 const NAV_ITEMS: { id: Page; label: string; icon: string }[] = [
-  { id: "chat", label: "运维对话", icon: "chat" },
-  { id: "dashboard", label: "集群大盘", icon: "dashboard" },
-  { id: "wizard", label: "集群初始化", icon: "wizard" },
-  { id: "approval", label: "审批管理", icon: "approval" },
+  { id: "chat", label: "Ops Chat", icon: "chat" },
+  { id: "dashboard", label: "Cluster Dashboard", icon: "dashboard" },
+  { id: "wizard", label: "Cluster Init", icon: "wizard" },
+  { id: "approval", label: "Approval", icon: "approval" },
 ];
 
 function NavIcon({ type, className }: { type: string; className?: string }) {

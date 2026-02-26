@@ -1,36 +1,36 @@
-# 告警阈值参考
+# Alert Threshold Reference
 
-## 节点级别
+## Node Level
 
-| 指标 | Warning | Critical | 持续时间 |
-|------|---------|----------|----------|
-| CPU 使用率 | 70% | 85% | 5m |
-| 内存使用率 | 75% | 90% | 5m |
-| 磁盘使用率 | 80% | 90% | 即时 |
-| 磁盘 IOPS | - | >5000 | 5m |
-| 网络丢包率 | 0.1% | 1% | 5m |
+| Metric | Warning | Critical | Duration |
+|--------|---------|----------|----------|
+| CPU usage | 70% | 85% | 5m |
+| Memory usage | 75% | 90% | 5m |
+| Disk usage | 80% | 90% | Instant |
+| Disk IOPS | - | >5000 | 5m |
+| Network packet loss | 0.1% | 1% | 5m |
 
-## Pod 级别
+## Pod Level
 
-| 指标 | Warning | Critical | 持续时间 |
-|------|---------|----------|----------|
-| CPU 使用率(基于Limit) | 80% | 95% | 5m |
-| 内存使用率(基于Limit) | 85% | 95% | 5m |
-| 重启次数(1h) | 3 | 10 | 即时 |
-| 容器 OOMKilled | 1 | 3 | 1h |
+| Metric | Warning | Critical | Duration |
+|--------|---------|----------|----------|
+| CPU usage (based on Limit) | 80% | 95% | 5m |
+| Memory usage (based on Limit) | 85% | 95% | 5m |
+| Restarts (1h) | 3 | 10 | Instant |
+| Container OOMKilled | 1 | 3 | 1h |
 
 ## API Server
 
-| 指标 | Warning | Critical |
-|------|---------|----------|
-| 请求延迟 P99 | 1s | 5s |
-| 错误率 | 1% | 5% |
-| 请求速率下降 | 50% | 80% |
+| Metric | Warning | Critical |
+|--------|---------|----------|
+| Request latency P99 | 1s | 5s |
+| Error rate | 1% | 5% |
+| Request rate drop | 50% | 80% |
 
 ## ETCD
 
-| 指标 | Warning | Critical |
-|------|---------|----------|
-| Leader 变化(1h) | 2 | 5 |
-| DB 大小 | 6GB | 7.5GB (quota) |
-| fsync 延迟 P99 | 50ms | 100ms |
+| Metric | Warning | Critical |
+|--------|---------|----------|
+| Leader changes (1h) | 2 | 5 |
+| DB size | 6GB | 7.5GB (quota) |
+| fsync latency P99 | 50ms | 100ms |

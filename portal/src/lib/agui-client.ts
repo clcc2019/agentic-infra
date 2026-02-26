@@ -25,16 +25,16 @@ export interface AgentInfo {
 }
 
 export const AGENTS: AgentInfo[] = [
-  { id: "monitor-agent", name: "MonitorAgent", role: "监控系统专家", status: "online" },
-  { id: "maintenance-agent", name: "MaintenanceAgent", role: "运维诊断专家", status: "online" },
-  { id: "logging-agent", name: "LoggingAgent", role: "日志系统专家", status: "online" },
-  { id: "infra-deploy-agent", name: "InfraDeployAgent", role: "基础设施部署工程师", status: "online" },
-  { id: "middleware-agent", name: "MiddlewareAgent", role: "中间件运维工程师", status: "online" },
+  { id: "monitor-agent", name: "MonitorAgent", role: "Monitoring specialist", status: "online" },
+  { id: "maintenance-agent", name: "MaintenanceAgent", role: "Ops diagnostics specialist", status: "online" },
+  { id: "logging-agent", name: "LoggingAgent", role: "Logging specialist", status: "online" },
+  { id: "infra-deploy-agent", name: "InfraDeployAgent", role: "Infrastructure deployment engineer", status: "online" },
+  { id: "middleware-agent", name: "MiddlewareAgent", role: "Middleware ops engineer", status: "online" },
 ];
 
 export const TEAMS = [
-  { id: "ops-team", name: "运维团队", description: "自动路由到合适的运维专家" },
-  { id: "infra-team", name: "基础设施团队", description: "协调基础设施部署和变更" },
+  { id: "ops-team", name: "Ops Team", description: "Routes to the right ops specialist" },
+  { id: "infra-team", name: "Infra Team", description: "Coordinates infrastructure deployment and changes" },
 ];
 
 export async function sendMessage(

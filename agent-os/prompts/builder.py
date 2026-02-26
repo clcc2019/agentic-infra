@@ -1,7 +1,7 @@
 """
-PromptBuilder — 分层构建 Agent system prompt。
+PromptBuilder - layered Agent system prompt construction.
 
-构建顺序：identity → behavior → tools → skills → context
+Build order: identity -> behavior -> tools -> skills -> context
 """
 
 import logging

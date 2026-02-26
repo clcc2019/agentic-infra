@@ -1,11 +1,12 @@
 """
-kubectl 操作工具模块 - 提供 Kubernetes 资源查询、部署、管理等 MCP 工具。
+kubectl operation tools module - MCP tools for Kubernetes resource query, deploy, management.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import shlex
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -16,142 +17,142 @@ from ._command_runner import format_json_response, run_command
 logger = logging.getLogger(__name__)
 
 
-# --- Pydantic 输入模型 ---
+# --- Pydantic input models ---
 
 
 class KubectlGetInput(BaseModel):
-    """kubectl_get 工具输入参数。"""
+    """kubectl_get tool input params."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    resource_type: str = Field(..., description="资源类型，如 pods, deployments, services")
-    name: str | None = Field(default=None, description="资源名称，不指定则列出该类型所有")
-    namespace: str | None = Field(default=None, description="命名空间")
+    resource_type: str = Field(..., description="Resource type, e.g. pods, deployments, services")
+    name: str | None = Field(default=None, description="Resource name, omit to list all of type")
+    namespace: str | None = Field(default=None, description="Namespace")
     output_format: str | None = Field(
         default="wide",
-        description="输出格式: wide, json, yaml, name 等",
+        description="Output format: wide, json, yaml, name, etc.",
     )
-    label_selector: str | None = Field(default=None, description="标签选择器，如 app=nginx")
+    label_selector: str | None = Field(default=None, description="Label selector, e.g. app=nginx")
     context: str | None = Field(default=None, description="Kubernetes context")
 
 
 class KubectlDescribeInput(BaseModel):
-    """kubectl_describe 工具输入参数。"""
+    """kubectl_describe tool input params."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    resource_type: str = Field(..., description="资源类型")
-    name: str = Field(..., description="资源名称")
-    namespace: str | None = Field(default=None, description="命名空间")
+    resource_type: str = Field(..., description="Resource type")
+    name: str = Field(..., description="Resource name")
+    namespace: str | None = Field(default=None, description="Namespace")
     context: str | None = Field(default=None, description="Kubernetes context")
 
 
 class KubectlApplyInput(BaseModel):
-    """kubectl_apply 工具输入参数。"""
+    """kubectl_apply tool input params."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    manifest_yaml: str = Field(..., description="YAML 格式的资源清单")
-    namespace: str | None = Field(default=None, description="默认命名空间（用于无 namespace 的 manifest）")
+    manifest_yaml: str = Field(..., description="YAML format resource manifest")
+    namespace: str | None = Field(default=None, description="Default namespace for manifests without one")
     dry_run: str | None = Field(
         default=None,
-        description="试运行模式: client 或 server",
+        description="Dry-run mode: client or server",
     )
     context: str | None = Field(default=None, description="Kubernetes context")
 
 
 class KubectlDeleteInput(BaseModel):
-    """kubectl_delete 工具输入参数。"""
+    """kubectl_delete tool input params."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    resource_type: str = Field(..., description="资源类型")
-    name: str = Field(..., description="资源名称")
-    namespace: str | None = Field(default=None, description="命名空间")
-    force: bool = Field(default=False, description="强制删除")
+    resource_type: str = Field(..., description="Resource type")
+    name: str = Field(..., description="Resource name")
+    namespace: str | None = Field(default=None, description="Namespace")
+    force: bool = Field(default=False, description="Force delete")
     context: str | None = Field(default=None, description="Kubernetes context")
 
 
 class KubectlLogsInput(BaseModel):
-    """kubectl_logs 工具输入参数。"""
+    """kubectl_logs tool input params."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    pod_name: str = Field(..., description="Pod 名称")
-    namespace: str | None = Field(default=None, description="命名空间")
-    container: str | None = Field(default=None, description="容器名称（多容器 Pod）")
-    tail_lines: int | None = Field(default=None, ge=1, le=10000, description="最后 N 行")
-    since: str | None = Field(default=None, description="时间范围，如 1h, 5m")
-    previous: bool = Field(default=False, description="上一实例的日志（如崩溃后）")
+    pod_name: str = Field(..., description="Pod name")
+    namespace: str | None = Field(default=None, description="Namespace")
+    container: str | None = Field(default=None, description="Container name (multi-container pods)")
+    tail_lines: int | None = Field(default=None, ge=1, le=10000, description="Last N lines")
+    since: str | None = Field(default=None, description="Time range, e.g. 1h, 5m")
+    previous: bool = Field(default=False, description="Previous instance logs (e.g. after crash)")
     context: str | None = Field(default=None, description="Kubernetes context")
 
 
 class KubectlExecInput(BaseModel):
-    """kubectl_exec 工具输入参数。"""
+    """kubectl_exec tool input params."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    pod_name: str = Field(..., description="Pod 名称")
-    namespace: str | None = Field(default=None, description="命名空间")
-    container: str | None = Field(default=None, description="容器名称")
-    command: str = Field(..., description="要执行的命令")
+    pod_name: str = Field(..., description="Pod name")
+    namespace: str | None = Field(default=None, description="Namespace")
+    container: str | None = Field(default=None, description="Container name")
+    command: str = Field(..., description="Command to execute")
     context: str | None = Field(default=None, description="Kubernetes context")
 
 
 class CreateNamespaceInput(BaseModel):
-    """create_namespace 工具输入参数。"""
+    """create_namespace tool input params."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    name: str = Field(..., description="命名空间名称")
-    labels: str | None = Field(default=None, description="标签，JSON 格式如 {\"env\":\"prod\"}")
+    name: str = Field(..., description="Namespace name")
+    labels: str | None = Field(default=None, description="Labels, JSON format e.g. {\"env\":\"prod\"}")
     context: str | None = Field(default=None, description="Kubernetes context")
 
 
 class ManageConfigmapInput(BaseModel):
-    """manage_configmap 工具输入参数。"""
+    """manage_configmap tool input params."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    action: str = Field(..., description="操作: create, update, delete")
-    name: str = Field(..., description="ConfigMap 名称")
-    namespace: str | None = Field(default=None, description="命名空间")
-    data: str | None = Field(default=None, description="键值对数据，JSON 格式，如 {\"key\":\"value\"}")
+    action: str = Field(..., description="Action: create, update, delete")
+    name: str = Field(..., description="ConfigMap name")
+    namespace: str | None = Field(default=None, description="Namespace")
+    data: str | None = Field(default=None, description="Key-value data, JSON format e.g. {\"key\":\"value\"}")
     context: str | None = Field(default=None, description="Kubernetes context")
 
 
 class ManageSecretInput(BaseModel):
-    """manage_secret 工具输入参数。"""
+    """manage_secret tool input params."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    action: str = Field(..., description="操作: create, update, delete")
-    name: str = Field(..., description="Secret 名称")
-    namespace: str | None = Field(default=None, description="命名空间")
-    data: str | None = Field(default=None, description="Base64 编码的键值对，JSON 格式")
-    type: str | None = Field(default="Opaque", description="Secret 类型")
+    action: str = Field(..., description="Action: create, update, delete")
+    name: str = Field(..., description="Secret name")
+    namespace: str | None = Field(default=None, description="Namespace")
+    data: str | None = Field(default=None, description="Base64-encoded key-value pairs, JSON format")
+    type: str | None = Field(default="Opaque", description="Secret type")
     context: str | None = Field(default=None, description="Kubernetes context")
 
 
 class KubectlScaleInput(BaseModel):
-    """kubectl_scale 工具输入参数。"""
+    """kubectl_scale tool input params."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    resource_type: str = Field(..., description="资源类型，如 deployment, statefulset")
-    name: str = Field(..., description="资源名称")
-    namespace: str | None = Field(default=None, description="命名空间")
-    replicas: int = Field(..., ge=0, description="副本数量")
+    resource_type: str = Field(..., description="Resource type, e.g. deployment, statefulset")
+    name: str = Field(..., description="Resource name")
+    namespace: str | None = Field(default=None, description="Namespace")
+    replicas: int = Field(..., ge=0, description="Replica count")
     context: str | None = Field(default=None, description="Kubernetes context")
 
 
 def register_kubectl_tools(mcp: FastMCP) -> None:
-    """向 FastMCP 实例注册所有 kubectl 工具。"""
+    """Register all kubectl tools to FastMCP instance."""
 
     @mcp.tool(
         name="kubectl_get",
         annotations={
-            "title": "查询 Kubernetes 资源",
+            "title": "Query Kubernetes resources",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -159,13 +160,13 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     )
     async def kubectl_get(params: KubectlGetInput) -> str:
         """
-        查询 Kubernetes 集群中的资源。
+        Query resources in Kubernetes cluster.
 
         Args:
             params: resource_type, name, namespace, output_format, label_selector, context
 
         Returns:
-            结构化 JSON，包含 stdout、解析后的资源（output 为 json 时）
+            Structured JSON with stdout, parsed resources (when output is json)
         """
         cmd: list[str] = ["kubectl", "get", params.resource_type]
         if params.name:
@@ -188,7 +189,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     @mcp.tool(
         name="kubectl_describe",
         annotations={
-            "title": "详细描述 Kubernetes 资源",
+            "title": "Describe Kubernetes resource in detail",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -196,13 +197,13 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     )
     async def kubectl_describe(params: KubectlDescribeInput) -> str:
         """
-        获取资源的详细描述信息。
+        Get detailed resource description.
 
         Args:
             params: resource_type, name, namespace, context
 
         Returns:
-            结构化 JSON 响应
+            Structured JSON response
         """
         cmd: list[str] = ["kubectl", "describe", params.resource_type, params.name]
         if params.namespace:
@@ -214,7 +215,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     @mcp.tool(
         name="kubectl_apply",
         annotations={
-            "title": "应用 YAML 清单",
+            "title": "Apply YAML manifest",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -222,13 +223,13 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     )
     async def kubectl_apply(params: KubectlApplyInput) -> str:
         """
-        将 YAML 清单应用到集群（创建或更新资源）。
+        Apply YAML manifest to cluster (create or update resources).
 
         Args:
             params: manifest_yaml, namespace, dry_run, context
 
         Returns:
-            结构化 JSON 响应
+            Structured JSON response
         """
         cmd: list[str] = ["kubectl", "apply", "-f", "-"]
         if params.namespace:
@@ -246,7 +247,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     @mcp.tool(
         name="kubectl_delete",
         annotations={
-            "title": "删除 Kubernetes 资源",
+            "title": "Delete Kubernetes resource",
             "readOnlyHint": False,
             "destructiveHint": True,
             "idempotentHint": False,
@@ -254,13 +255,13 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     )
     async def kubectl_delete(params: KubectlDeleteInput) -> str:
         """
-        从集群删除指定资源。
+        Delete specified resource from cluster.
 
         Args:
             params: resource_type, name, namespace, force, context
 
         Returns:
-            结构化 JSON 响应
+            Structured JSON response
         """
         cmd: list[str] = ["kubectl", "delete", params.resource_type, params.name]
         if params.namespace:
@@ -274,7 +275,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     @mcp.tool(
         name="kubectl_logs",
         annotations={
-            "title": "获取 Pod 日志",
+            "title": "Get Pod logs",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -282,13 +283,13 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     )
     async def kubectl_logs(params: KubectlLogsInput) -> str:
         """
-        获取 Pod 的容器日志。
+        Get container logs for a Pod.
 
         Args:
             params: pod_name, namespace, container, tail_lines, since, previous, context
 
         Returns:
-            结构化 JSON，logs 字段包含日志内容
+            Structured JSON, logs field contains log content
         """
         cmd: list[str] = ["kubectl", "logs", params.pod_name]
         if params.namespace:
@@ -310,7 +311,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     @mcp.tool(
         name="kubectl_exec",
         annotations={
-            "title": "在 Pod 中执行命令",
+            "title": "Execute command in Pod",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -318,13 +319,13 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     )
     async def kubectl_exec(params: KubectlExecInput) -> str:
         """
-        在 Pod 的容器中执行命令。
+        Execute command in Pod container.
 
         Args:
             params: pod_name, namespace, container, command, context
 
         Returns:
-            结构化 JSON，output 为命令输出
+            Structured JSON, output is command output
         """
         cmd_parts = shlex.split(params.command)
         cmd = ["kubectl", "exec", params.pod_name]
@@ -343,7 +344,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     @mcp.tool(
         name="create_namespace",
         annotations={
-            "title": "创建命名空间",
+            "title": "Create namespace",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -351,13 +352,13 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     )
     async def create_namespace(params: CreateNamespaceInput) -> str:
         """
-        创建 Kubernetes 命名空间，可选标签。
+        Create Kubernetes namespace with optional labels.
 
         Args:
             params: name, labels (JSON), context
 
         Returns:
-            结构化 JSON 响应
+            Structured JSON response
         """
         cmd: list[str] = ["kubectl", "create", "namespace", params.name]
         if params.labels:
@@ -367,8 +368,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
                     cmd.extend(["--from-literal", f"{k}={v}"])
             except json.JSONDecodeError:
                 pass
-        # create namespace 不支持 --from-literal，需用 kubectl create ns name --dry-run -o yaml | kubectl label -f - key=val
-        # 简化：先创建，再打标签
+        # create namespace does not support --from-literal; simplified: create first, then label
         result = await run_command(*cmd, context=params.context)
         if result["success"] and params.labels:
             try:
@@ -379,13 +379,13 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
                 if not lbl_result["success"]:
                     result["label_warning"] = lbl_result.get("error", lbl_result.get("stderr", ""))
             except json.JSONDecodeError:
-                result["label_warning"] = "labels 格式无效，已跳过打标签"
+                result["label_warning"] = "Invalid labels format, skipping labeling"
         return format_json_response(result)
 
     @mcp.tool(
         name="manage_configmap",
         annotations={
-            "title": "管理 ConfigMap",
+            "title": "Manage ConfigMap",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -393,13 +393,13 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     )
     async def manage_configmap(params: ManageConfigmapInput) -> str:
         """
-        创建、更新或删除 ConfigMap。
+        Create, update or delete ConfigMap.
 
         Args:
             params: action (create/update/delete), name, namespace, data (JSON), context
 
         Returns:
-            结构化 JSON 响应
+            Structured JSON response
         """
         ns_args = ["--namespace", params.namespace] if params.namespace else []
         if params.action.lower() == "delete":
@@ -410,7 +410,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
         if not params.data:
             return format_json_response({
                 "success": False,
-                "error": "create/update 操作需要提供 data 参数",
+                "error": "data parameter required for create/update",
             })
 
         try:
@@ -418,7 +418,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
         except json.JSONDecodeError:
             return format_json_response({
                 "success": False,
-                "error": "data 必须是有效的 JSON",
+                "error": "data must be valid JSON",
             })
 
         literal_args: list[str] = []
@@ -432,7 +432,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
             result = await run_command(*cmd, context=params.context)
             if not result["success"]:
                 return format_json_response(result)
-            # 使用 apply 更新
+            # Use apply to update
             cmd = ["kubectl", "apply", "-f", "-"]
             if params.namespace:
                 cmd = ["kubectl", "apply", "-f", "-", "--namespace", params.namespace]
@@ -445,7 +445,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     @mcp.tool(
         name="manage_secret",
         annotations={
-            "title": "管理 Secret",
+            "title": "Manage Secret",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -453,13 +453,13 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     )
     async def manage_secret(params: ManageSecretInput) -> str:
         """
-        创建、更新或删除 Secret。data 中的值需为 Base64 编码。
+        Create, update or delete Secret. Values in data must be Base64 encoded.
 
         Args:
-            params: action, name, namespace, data (JSON，值为 base64), type, context
+            params: action, name, namespace, data (JSON, base64 values), type, context
 
         Returns:
-            结构化 JSON 响应
+            Structured JSON response
         """
         ns_args = ["--namespace", params.namespace] if params.namespace else []
         secret_type = params.type or "Opaque"
@@ -472,7 +472,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
         if not params.data:
             return format_json_response({
                 "success": False,
-                "error": "create/update 操作需要提供 data 参数",
+                "error": "data parameter required for create/update",
             })
 
         try:
@@ -480,7 +480,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
         except json.JSONDecodeError:
             return format_json_response({
                 "success": False,
-                "error": "data 必须是有效的 JSON",
+                "error": "data must be valid JSON",
             })
 
         literal_args: list[str] = []
@@ -510,7 +510,7 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     @mcp.tool(
         name="kubectl_scale",
         annotations={
-            "title": "扩缩容 Deployment/StatefulSet",
+            "title": "Scale Deployment/StatefulSet",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -518,13 +518,13 @@ def register_kubectl_tools(mcp: FastMCP) -> None:
     )
     async def kubectl_scale(params: KubectlScaleInput) -> str:
         """
-        缩放 Deployment、StatefulSet 等资源的副本数。
+        Scale replica count for Deployment, StatefulSet, etc.
 
         Args:
             params: resource_type, name, namespace, replicas, context
 
         Returns:
-            结构化 JSON 响应
+            Structured JSON response
         """
         cmd: list[str] = [
             "kubectl", "scale",

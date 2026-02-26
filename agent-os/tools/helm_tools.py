@@ -1,7 +1,7 @@
-"""Helm 操作工具集 - 带审批机制的 Helm 部署操作。
+"""Helm operations toolkit - Helm deployment operations with approval flow.
 
-通过 deploy-mcp-server 执行实际的 Helm 命令，
-这里提供 Agent 直接调用的 Tool 封装，对变更类操作添加审批。
+Executes actual Helm commands via deploy-mcp-server.
+Provides Tool wrappers for Agent direct invocation; adds approval for mutation ops.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ DEPLOY_MCP_BASE = settings.deploy_mcp_url.replace("/mcp", "")
 
 
 async def _call_deploy_mcp(tool_name: str, arguments: dict) -> dict:
-    """通过 MCP 协议调用 deploy-mcp-server 的工具。"""
+    """Call deploy-mcp-server tools via MCP protocol."""
     async with httpx.AsyncClient(timeout=120) as client:
         resp = await client.post(
             f"{DEPLOY_MCP_BASE}/mcp",
@@ -31,9 +31,9 @@ async def _call_deploy_mcp(tool_name: str, arguments: dict) -> dict:
 
 
 def create_helm_toolkit():
-    """创建 Helm 工具集，供 Agent 使用。
+    """Create Helm toolkit for Agent use.
 
-    返回一个工具函数列表，可直接传入 Agent(tools=[...])。
+    Returns a list of tool functions, passable to Agent(tools=[...]).
     """
 
     async def helm_deploy(
@@ -46,20 +46,20 @@ def create_helm_toolkit():
         create_namespace: bool = True,
         dry_run: bool = False,
     ) -> str:
-        """部署或升级 Helm Release。
+        """Deploy or upgrade Helm Release.
 
-        先执行 dry-run 预览变更内容，返回差异供审批确认。
-        如果 dry_run=True，仅返回渲染结果不执行实际部署。
+        Runs dry-run first to preview changes, returns diff for approval.
+        If dry_run=True, returns render result only, no actual deploy.
 
         Args:
-            release_name: Release 名称
-            chart: Chart 名称（如 victoria-metrics-k8s-stack）
-            namespace: 目标命名空间
-            repo_url: Helm 仓库 URL
-            version: Chart 版本
-            values: 自定义 values 字典
-            create_namespace: 是否自动创建命名空间
-            dry_run: 是否仅预览
+            release_name: Release name
+            chart: Chart name (e.g. victoria-metrics-k8s-stack)
+            namespace: Target namespace
+            repo_url: Helm repo URL
+            version: Chart version
+            values: Custom values dict
+            create_namespace: Auto-create namespace
+            dry_run: Preview only
         """
         args = {
             "release_name": release_name,
@@ -85,12 +85,12 @@ def create_helm_toolkit():
         namespace: str,
         revision: int = 0,
     ) -> str:
-        """回滚 Helm Release 到指定版本。
+        """Rollback Helm Release to specified revision.
 
         Args:
-            release_name: Release 名称
-            namespace: 命名空间
-            revision: 目标版本号，0 表示上一个版本
+            release_name: Release name
+            namespace: Namespace
+            revision: Target revision; 0 means previous
         """
         result = await _call_deploy_mcp(
             "helm_rollback",
@@ -99,11 +99,11 @@ def create_helm_toolkit():
         return json.dumps(result, ensure_ascii=False, indent=2)
 
     async def helm_status(release_name: str, namespace: str) -> str:
-        """查询 Helm Release 的当前状态。
+        """Query current status of Helm Release.
 
         Args:
-            release_name: Release 名称
-            namespace: 命名空间
+            release_name: Release name
+            namespace: Namespace
         """
         result = await _call_deploy_mcp(
             "helm_status",
@@ -112,11 +112,11 @@ def create_helm_toolkit():
         return json.dumps(result, ensure_ascii=False, indent=2)
 
     async def helm_list(namespace: str = "", all_namespaces: bool = False) -> str:
-        """列出 Helm Release 列表。
+        """List Helm Releases.
 
         Args:
-            namespace: 指定命名空间，为空则查看默认
-            all_namespaces: 是否查看所有命名空间
+            namespace: Namespace to list; empty uses default
+            all_namespaces: List across all namespaces
         """
         result = await _call_deploy_mcp(
             "helm_list",

@@ -1,66 +1,66 @@
 # =============================================================================
-# Redis (Bitnami) - Helm Chart 参数模板
+# Redis (Bitnami) - Helm Chart parameter template
 # =============================================================================
-# 参考: https://github.com/bitnami/charts/tree/main/bitnami/redis
+# Reference: https://github.com/bitnami/charts/tree/main/bitnami/redis
 #
-# [Agent 必填区] - AI Agent 需根据用户需求填写以下配置项
+# [Agent required] - AI Agent fills these per user requirements
 # =============================================================================
 
 global:
   imageRegistry: ""
   imagePullSecrets: []
-  # [Agent 可选] 全局 Redis 密码 (覆盖 auth.password)
+  # [Agent optional] Global Redis password (overrides auth.password)
   redis:
     password: ""
   defaultStorageClass: ""
 
 # -----------------------------------------------------------------------------
-# [Agent 必填] 架构选择
+# [Agent required] Architecture
 # -----------------------------------------------------------------------------
-# standalone: 单节点，适合开发/测试
-# replication: 主从复制，适合生产
-# 注: Bitnami 此 chart 支持 standalone/replication，Sentinel 需用 redis-cluster 等 chart
+# standalone: Single node, dev/test
+# replication: Primary-replica, production
+# Note: Bitnami chart supports standalone/replication; Sentinel needs redis-cluster etc.
 # -----------------------------------------------------------------------------
 architecture: replication
 # standalone | replication
 
 # -----------------------------------------------------------------------------
-# [Agent 必填] 认证配置
+# [Agent required] Auth config
 # -----------------------------------------------------------------------------
 auth:
   enabled: true
-  # [Agent 必填] 密码，生产环境务必设置；空则自动生成
+  # [Agent required] Password, must set in production; empty = auto-generate
   password: ""
-  # [Agent 可选] 使用已有 Secret
+  # [Agent optional] Use existing Secret
   # existingSecret: redis-credentials
   # existingSecretPasswordKey: redis-password
   sentinel: true
-  # replication 模式下 Sentinel 是否启用认证
+  # Sentinel auth when using replication
 
 # -----------------------------------------------------------------------------
-# [Agent 必填] 主节点 - 持久化与资源
+# [Agent required] Master node - persistence and resources
 # -----------------------------------------------------------------------------
 master:
   count: 1
   persistence:
     enabled: true
-    # [Agent 必填] 存储大小
+    # [Agent required] Storage size
     # small: 4Gi | medium: 8Gi | large: 16Gi+
     size: 8Gi
-    # [Agent 可选] StorageClass
+    # [Agent optional] StorageClass
     storageClass: ""
-  # [Agent 必填] 资源
+  # [Agent required] Resources
   resources: {}
-  # 示例 (medium):
+  # Example (medium):
   # resources:
   #   limits: { cpu: 500m, memory: 512Mi }
   #   requests: { cpu: 100m, memory: 128Mi }
-  # 或使用 preset:
+  # Or use preset:
   resourcesPreset: "small"
   # none | nano | micro | small | medium | large | xlarge | 2xlarge
 
 # -----------------------------------------------------------------------------
-# [Agent 可选] 副本节点 (replication 模式)
+# [Agent optional] Replica nodes (replication mode)
 # -----------------------------------------------------------------------------
 replica:
   replicaCount: 1
@@ -73,40 +73,40 @@ replica:
   resourcesPreset: "small"
 
 # -----------------------------------------------------------------------------
-# [Agent 可选] Sentinel (replication 模式下的高可用)
+# [Agent optional] Sentinel (HA in replication mode)
 # -----------------------------------------------------------------------------
-# Bitnami redis chart 在 replication 下内置 Sentinel
+# Bitnami redis chart has built-in Sentinel in replication
 sentinel:
   enabled: true
   quorum: 1
-  # 副本数>=2 时 quorum 通常设为 2
+  # When replicaCount>=2, quorum usually 2
   resources: {}
 
 # -----------------------------------------------------------------------------
-# [Agent 必填] Prometheus 指标导出
+# [Agent required] Prometheus metrics export
 # -----------------------------------------------------------------------------
 metrics:
   enabled: true
-  # Prometheus ServiceMonitor (需 Prometheus Operator)
+  # Prometheus ServiceMonitor (needs Prometheus Operator)
   serviceMonitor:
     enabled: true
-    # namespace 若与 Redis 不同，需指定
+    # Specify namespace if different from Redis
     # namespace: monitoring
-  # 资源
+  # Resources
   resources: {}
   # requests: { cpu: 25m, memory: 64Mi }
 
 # -----------------------------------------------------------------------------
-# 通用 Redis 配置
+# Common Redis config
 # -----------------------------------------------------------------------------
 commonConfiguration: |-
   appendonly yes
   save ""
 
 # -----------------------------------------------------------------------------
-# sizing 示例
+# Sizing examples
 # -----------------------------------------------------------------------------
 # small:  standalone, 4Gi, 128Mi memory
-# medium: replication 1 replica, 8Gi, 256-512Mi (默认)
-# large:  replication 2+ replica, 16Gi+, 512Mi+
+# medium: replication 1 replica, 8Gi, 256-512Mi (default)
+# large:  replication 2+ replicas, 16Gi+, 512Mi+
 # =============================================================================

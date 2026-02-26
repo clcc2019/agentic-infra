@@ -1,7 +1,7 @@
-"""Middleware Agent - 中间件部署与管理。
+"""Middleware Agent - Middleware deployment and management.
 
-负责 Redis、MySQL、Kafka、RabbitMQ 等中间件的部署、
-配置、扩缩容和健康管理。
+Handles deployment, configuration, scaling, and health management of Redis,
+MySQL, Kafka, RabbitMQ, and other middleware.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def create_middleware_agent(
     return Agent(
         agent_id="middleware-agent",
         name="MiddlewareAgent",
-        role="中间件运维工程师",
+        role="Middleware Operations Engineer",
         model=model or Claude(id="claude-sonnet-4-5"),
         tools=all_tools,
         instructions=[instructions],

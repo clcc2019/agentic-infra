@@ -1,6 +1,6 @@
 #!/bin/bash
-# 检查 VictoriaMetrics 状态
-# 用法: check_victoria_metrics.sh [namespace]
+# Check VictoriaMetrics status
+# Usage: check_victoria_metrics.sh [namespace]
 
 NAMESPACE="${1:-monitoring}"
 

@@ -19,8 +19,8 @@ const MOCK_APPROVALS: ApprovalRequest[] = [
   {
     id: "apr-001",
     type: "deployment",
-    title: "部署 VictoriaMetrics Stack",
-    description: "在 monitoring 命名空间部署 victoria-metrics-k8s-stack v0.25.0",
+    title: "Deploy VictoriaMetrics Stack",
+    description: "Deploy victoria-metrics-k8s-stack v0.25.0 in monitoring namespace",
     agent: "InfraDeployAgent",
     status: "pending",
     created_at: new Date().toISOString(),
@@ -34,16 +34,16 @@ const MOCK_APPROVALS: ApprovalRequest[] = [
   {
     id: "apr-002",
     type: "scale",
-    title: "扩容 Redis 副本",
-    description: "将 redis-cluster 的副本数从 3 扩展到 5",
+    title: "Scale Redis Replicas",
+    description: "Scale redis-cluster replicas from 3 to 5",
     agent: "MiddlewareAgent",
     status: "pending",
     created_at: new Date(Date.now() - 600000).toISOString(),
     details: {
       Resource: "StatefulSet/redis-cluster",
       Namespace: "middleware",
-      "当前副本": "3",
-      "目标副本": "5",
+      "Current Replicas": "3",
+      "Target Replicas": "5",
     },
   },
 ];
@@ -81,8 +81,8 @@ export function ApprovalPanel() {
     <div className="p-6">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold">审批管理</h2>
-          <p className="text-xs text-[var(--text-muted)]">{pendingCount} 个待审批请求</p>
+          <h2 className="text-lg font-bold">Approval Management</h2>
+          <p className="text-xs text-[var(--text-muted)]">{pendingCount} pending approval request(s)</p>
         </div>
         <div className="flex gap-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] p-1">
           {(["all", "pending", "approved", "rejected"] as const).map((f) => (
@@ -93,7 +93,7 @@ export function ApprovalPanel() {
                 filter === f ? "bg-[var(--accent)] text-white" : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
-              {f === "all" ? "全部" : f === "pending" ? "待审批" : f === "approved" ? "已通过" : "已拒绝"}
+              {f === "all" ? "All" : f === "pending" ? "Pending" : f === "approved" ? "Approved" : "Rejected"}
             </button>
           ))}
         </div>
@@ -115,7 +115,7 @@ export function ApprovalPanel() {
               </div>
               <div className="text-right text-[10px] text-[var(--text-muted)]">
                 <div>{approval.agent}</div>
-                <div>{new Date(approval.created_at).toLocaleString("zh-CN")}</div>
+                <div>{new Date(approval.created_at).toLocaleString("en-US")}</div>
               </div>
             </div>
 
@@ -138,18 +138,18 @@ export function ApprovalPanel() {
                   onClick={() => handleApprove(approval.id)}
                   className="flex-1 rounded-lg bg-emerald-600 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-500"
                 >
-                  批准
+                  Approve
                 </button>
                 <button
                   onClick={() => handleReject(approval.id)}
                   className="flex-1 rounded-lg border border-red-500/30 py-2 text-sm font-medium text-red-400 transition-colors hover:bg-red-500/10"
                 >
-                  拒绝
+                  Reject
                 </button>
               </div>
             ) : (
               <div className={`text-center text-xs font-medium ${approval.status === "approved" ? "text-emerald-400" : "text-red-400"}`}>
-                {approval.status === "approved" ? "已批准" : "已拒绝"}
+                {approval.status === "approved" ? "Approved" : "Rejected"}
               </div>
             )}
           </div>

@@ -1,6 +1,6 @@
 """
-清单生成工具 - 提供 Helm values 更新、ArgoCD Application/ApplicationSet、
-Namespace 清单生成及 Helm 模板渲染等 MCP 工具。
+Manifest generation tools - MCP tools for Helm values update, ArgoCD
+Application/ApplicationSet, Namespace manifest generation, Helm template rendering.
 """
 
 from __future__ import annotations
@@ -21,8 +21,8 @@ logger = logging.getLogger(__name__)
 
 def _set_nested(data: dict[str, Any], path: str, value: Any) -> None:
     """
-    按点分隔路径设置嵌套字典的值，如 "server.resources.requests.memory"。
-    中间缺失的键会自动创建为 dict。
+    Set nested dict value by dot-separated path, e.g. server.resources.requests.memory.
+    Missing intermediate keys are created as dict.
     """
     parts = path.split(".")
     current = data
@@ -34,7 +34,7 @@ def _set_nested(data: dict[str, Any], path: str, value: Any) -> None:
 
 
 def _flatten_helm_values(values: dict[str, Any], prefix: str = "") -> list[tuple[str, str]]:
-    """将嵌套 dict 展平为 (dotted_key, str_value) 列表，用于 ArgoCD helm parameters。"""
+    """Flatten nested dict to (dotted_key, str_value) list for ArgoCD helm parameters."""
     result: list[tuple[str, str]] = []
     for k, v in values.items():
         key = f"{prefix}.{k}" if prefix else k
@@ -46,80 +46,80 @@ def _flatten_helm_values(values: dict[str, Any], prefix: str = "") -> list[tuple
 
 
 def _get_values_path(repo_dir: str, chart_path: str) -> Path:
-    """返回 values.yaml 的完整路径。chart_path 可能是 chart 目录或 chart/values.yaml。"""
+    """Return full path to values.yaml. chart_path may be chart dir or chart/values.yaml."""
     base = Path(repo_dir) / chart_path
     if base.is_file():
         return base
     return base / "values.yaml"
 
 
-# --- Pydantic 输入模型 ---
+# --- Pydantic input models ---
 
 
 class UpdateHelmValuesInput(BaseModel):
-    """update_helm_values 输入参数"""
+    """update_helm_values input params"""
 
-    repo_dir: str = Field(..., description="仓库根目录路径")
-    chart_path: str = Field(..., description="Chart 路径，如 charts/myapp 或 charts/myapp/values.yaml")
+    repo_dir: str = Field(..., description="Repo root path")
+    chart_path: str = Field(..., description="Chart path, e.g. charts/myapp or charts/myapp/values.yaml")
     updates: dict[str, Any] = Field(
         ...,
-        description="要更新的键路径与值，如 {\"server.resources.requests.memory\": \"512Mi\"}",
+        description="Key path and value to update, e.g. {\"server.resources.requests.memory\": \"512Mi\"}",
     )
 
 
 class CreateArgoCDApplicationInput(BaseModel):
-    """create_argocd_application 输入参数"""
+    """create_argocd_application input params"""
 
-    name: str = Field(..., description="Application 名称")
+    name: str = Field(..., description="Application name")
     project: str = Field(default="default", description="ArgoCD Project")
-    repo_url: str = Field(..., description="Git 仓库 URL")
-    path: str = Field(..., description="清单路径")
-    revision: str = Field(default="HEAD", description="Git 引用（分支/tag/commit）")
-    destination_server: str = Field(default="https://kubernetes.default.svc", description="目标集群 API server")
-    destination_namespace: str = Field(..., description="目标命名空间")
-    sync_policy: Optional[dict[str, Any]] = Field(default=None, description="同步策略，如 automated, prune 等")
-    helm_values: Optional[dict[str, Any]] = Field(default=None, description="Helm values 覆盖")
+    repo_url: str = Field(..., description="Git repo URL")
+    path: str = Field(..., description="Manifest path")
+    revision: str = Field(default="HEAD", description="Git ref (branch/tag/commit)")
+    destination_server: str = Field(default="https://kubernetes.default.svc", description="Target cluster API server")
+    destination_namespace: str = Field(..., description="Target namespace")
+    sync_policy: Optional[dict[str, Any]] = Field(default=None, description="Sync policy, e.g. automated, prune")
+    helm_values: Optional[dict[str, Any]] = Field(default=None, description="Helm values override")
 
 
 class CreateArgoCDApplicationSetInput(BaseModel):
-    """create_argocd_applicationset 输入参数"""
+    """create_argocd_applicationset input params"""
 
-    name: str = Field(..., description="ApplicationSet 名称")
+    name: str = Field(..., description="ApplicationSet name")
     project: str = Field(default="default", description="ArgoCD Project")
-    generators: list[dict[str, Any]] = Field(..., description="生成器列表，如 List/Cluster/Matrix")
-    template: dict[str, Any] = Field(..., description="Application 模板")
+    generators: list[dict[str, Any]] = Field(..., description="Generator list, e.g. List/Cluster/Matrix")
+    template: dict[str, Any] = Field(..., description="Application template")
 
 
 class CreateNamespaceManifestInput(BaseModel):
-    """create_namespace_manifest 输入参数"""
+    """create_namespace_manifest input params"""
 
-    name: str = Field(..., description="Namespace 名称")
-    labels: Optional[dict[str, str]] = Field(default=None, description="标签")
-    annotations: Optional[dict[str, str]] = Field(default=None, description="注解")
+    name: str = Field(..., description="Namespace name")
+    labels: Optional[dict[str, str]] = Field(default=None, description="Labels")
+    annotations: Optional[dict[str, str]] = Field(default=None, description="Annotations")
 
 
 class RenderHelmTemplateInput(BaseModel):
-    """render_helm_template 输入参数"""
+    """render_helm_template input params"""
 
-    chart_path: str = Field(..., description="Chart 路径（本地目录）")
-    release_name: str = Field(..., description="Release 名称")
-    namespace: str = Field(default="default", description="命名空间")
-    values: Optional[dict[str, Any]] = Field(default=None, description="Values 覆盖")
+    chart_path: str = Field(..., description="Chart path (local directory)")
+    release_name: str = Field(..., description="Release name")
+    namespace: str = Field(default="default", description="Namespace")
+    values: Optional[dict[str, Any]] = Field(default=None, description="Values override")
 
 
 def register_manifest_tools(mcp: FastMCP) -> None:
-    """向 FastMCP 实例注册所有清单生成工具。"""
+    """Register all manifest generation tools to FastMCP instance."""
 
     @mcp.tool(name="update_helm_values")
     async def update_helm_values(params: UpdateHelmValuesInput) -> str:
         """
-        更新 Helm values.yaml 中指定路径的值，支持嵌套键如 server.resources.requests.memory。
-        保持原有 YAML 结构，仅修改指定路径。
+        Update value at specified path in Helm values.yaml, supports nested keys like server.resources.requests.memory.
+        Preserves YAML structure, only modifies specified path.
         """
         try:
             values_path = _get_values_path(params.repo_dir, params.chart_path)
             if not values_path.exists():
-                return json.dumps({"success": False, "error": f"文件不存在: {values_path}"}, ensure_ascii=False, indent=2)
+                return json.dumps({"success": False, "error": f"File does not exist: {values_path}"}, ensure_ascii=False, indent=2)
             with open(values_path, "r", encoding="utf-8") as f:
                 data = yaml.safe_load(f) or {}
             for path, value in params.updates.items():
@@ -134,7 +134,7 @@ def register_manifest_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="create_argocd_application")
     async def create_argocd_application(params: CreateArgoCDApplicationInput) -> str:
         """
-        生成 ArgoCD Application YAML 清单。
+        Generate ArgoCD Application YAML manifest.
         """
         try:
             spec: dict[str, Any] = {
@@ -170,7 +170,7 @@ def register_manifest_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="create_argocd_applicationset")
     async def create_argocd_applicationset(params: CreateArgoCDApplicationSetInput) -> str:
         """
-        生成 ArgoCD ApplicationSet YAML 清单。
+        Generate ArgoCD ApplicationSet YAML manifest.
         """
         try:
             appset = {
@@ -191,7 +191,7 @@ def register_manifest_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="create_namespace_manifest")
     async def create_namespace_manifest(params: CreateNamespaceManifestInput) -> str:
         """
-        生成 Kubernetes Namespace YAML 清单。
+        Generate Kubernetes Namespace YAML manifest.
         """
         try:
             ns: dict[str, Any] = {
@@ -212,7 +212,7 @@ def register_manifest_tools(mcp: FastMCP) -> None:
     @mcp.tool(name="render_helm_template")
     async def render_helm_template(params: RenderHelmTemplateInput) -> str:
         """
-        本地渲染 Helm chart 模板，不连接集群。
+        Render Helm chart template locally, no cluster connection.
         """
         try:
             args = ["helm", "template", params.release_name, params.chart_path, "--namespace", params.namespace]

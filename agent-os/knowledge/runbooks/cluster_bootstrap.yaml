@@ -1,25 +1,25 @@
-# 集群初始化运维手册
-# 按顺序执行以下步骤完成集群基础设施初始化
+# Cluster Bootstrap Runbook
+# Execute the following steps in order to complete cluster infrastructure initialization
 
 name: cluster-bootstrap
-description: 全新 K8s 集群基础设施初始化流程
+description: Fresh K8s cluster infrastructure initialization flow
 version: "1.0"
 
 prerequisites:
-  - K8s 集群已部署且 API Server 可达
-  - kubectl 已配置正确的 kubeconfig
-  - Helm v3 已安装
-  - 集群至少 3 个 Worker 节点
-  - 至少 16 核 CPU、32GB 内存可用
+  - K8s cluster deployed and API Server reachable
+  - kubectl configured with correct kubeconfig
+  - Helm v3 installed
+  - Cluster has at least 3 Worker nodes
+  - At least 16 cores CPU and 32GB memory available
 
 steps:
-  - name: 创建基础命名空间
+  - name: Create base namespaces
     commands:
       - kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
       - kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
       - kubectl create namespace logging --dry-run=client -o yaml | kubectl apply -f -
 
-  - name: 部署 ArgoCD
+  - name: Deploy ArgoCD
     helm:
       repo_name: argo
       repo_url: https://argoproj.github.io/argo-helm
@@ -31,7 +31,7 @@ steps:
       - kubectl -n argocd get pods -l app.kubernetes.io/name=argocd-server
       - kubectl -n argocd get svc argocd-server
 
-  - name: 部署 VictoriaMetrics 全栈
+  - name: Deploy VictoriaMetrics stack
     helm:
       repo_name: vm
       repo_url: https://victoriametrics.github.io/helm-charts/
@@ -43,7 +43,7 @@ steps:
       - kubectl -n monitoring get pods -l app.kubernetes.io/name=vmsingle
       - kubectl -n monitoring get pods -l app=vmagent
 
-  - name: 部署 kube-prometheus-stack（采集器）
+  - name: Deploy kube-prometheus-stack (collectors)
     helm:
       repo_name: prometheus-community
       repo_url: https://prometheus-community.github.io/helm-charts
@@ -55,7 +55,7 @@ steps:
       - kubectl -n monitoring get pods -l app=kube-state-metrics
       - kubectl -n monitoring get pods -l app.kubernetes.io/name=prometheus-node-exporter
 
-  - name: 部署 VictoriaLogs
+  - name: Deploy VictoriaLogs
     helm:
       repo_name: vm
       repo_url: https://victoriametrics.github.io/helm-charts/
@@ -66,17 +66,17 @@ steps:
     verify:
       - kubectl -n logging get pods -l app=victoria-logs-single
 
-  - name: 验证全局状态
+  - name: Verify global status
     checks:
-      - description: ArgoCD Server 可用
+      - description: ArgoCD Server available
         command: kubectl -n argocd rollout status deployment/argocd-server --timeout=120s
-      - description: VictoriaMetrics 指标接收正常
+      - description: VictoriaMetrics receiving metrics
         command: kubectl -n monitoring port-forward svc/vmsingle 8428:8428 & sleep 3 && curl -s http://localhost:8428/api/v1/status/tsdb | head -20
-      - description: 所有命名空间 Pod 状态
+      - description: Pod status across all namespaces
         command: kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
 
 rollback:
-  description: 如果部署失败，按反向顺序执行回滚
+  description: If deploy fails, execute rollback in reverse order
   commands:
     - helm uninstall victoria-logs -n logging --ignore-not-found
     - helm uninstall kube-prometheus -n monitoring --ignore-not-found

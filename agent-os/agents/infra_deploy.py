@@ -1,7 +1,7 @@
-"""Infrastructure Deploy Agent - 基础设施部署。
+"""Infrastructure Deploy Agent - Infrastructure deployment.
 
-负责 K8s 集群基础组件的部署和管理，包括 ArgoCD、VictoriaMetrics、
-VictoriaLogs、kube-prometheus-stack 等基础设施组件的安装、升级和配置。
+Handles deployment and management of K8s cluster base components, including ArgoCD,
+VictoriaMetrics, VictoriaLogs, kube-prometheus-stack installation, upgrade and configuration.
 """
 
 from __future__ import annotations
@@ -14,8 +14,11 @@ from agent_os.skills import is_skills_available
 from agent_os.skills.skill_tools import get_skill_tool_functions
 from agent_os.tools.mcp_registry import get_mcp_registry
 
-DOMAIN_SKILLS = ["infra-deploy-guide"]
-MCP_TAGS = ["deploy", "gitops", "argocd", "helm", "kubectl", "kubernetes", "manifest"]
+DOMAIN_SKILLS = ["infra-deploy-guide", "k3s-ops"]
+MCP_TAGS = [
+    "deploy", "gitops", "argocd", "helm", "kubectl", "kubernetes", "manifest",
+    "linux", "ssh", "system", "host", "k8s", "cluster", "pod", "node",
+]
 
 
 def create_infra_deploy_agent(
@@ -44,7 +47,7 @@ def create_infra_deploy_agent(
     return Agent(
         agent_id="infra-deploy-agent",
         name="InfraDeployAgent",
-        role="基础设施部署工程师",
+        role="Infrastructure Deployment Engineer",
         model=model or Claude(id="claude-sonnet-4-5"),
         tools=all_tools,
         instructions=[instructions],

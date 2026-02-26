@@ -85,9 +85,9 @@ export function ClusterDashboard() {
       {/* Header */}
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold">集群大盘</h2>
+          <h2 className="text-lg font-bold">Cluster Dashboard</h2>
           <p className="text-xs text-[var(--text-muted)]">
-            最后更新: {lastRefresh.toLocaleTimeString("zh-CN")}
+            Last update: {lastRefresh.toLocaleTimeString("en-US")}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -96,7 +96,7 @@ export function ClusterDashboard() {
             onClick={refresh}
             className="rounded-lg border border-[var(--border-primary)] px-3 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)]"
           >
-            刷新
+            Refresh
           </button>
         </div>
       </div>
@@ -104,36 +104,36 @@ export function ClusterDashboard() {
       {/* Metrics grid */}
       <div className="mb-6 grid grid-cols-4 gap-4">
         <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] p-4">
-          <div className="mb-2 text-xs text-[var(--text-muted)]">节点</div>
+          <div className="mb-2 text-xs text-[var(--text-muted)]">Nodes</div>
           <div className="text-2xl font-bold">
             {cluster.nodes.ready}<span className="text-sm font-normal text-[var(--text-muted)]">/{cluster.nodes.total}</span>
           </div>
-          <div className="text-[10px] text-emerald-400">全部 Ready</div>
+          <div className="text-[10px] text-emerald-400">All Ready</div>
         </div>
         <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] p-4">
-          <div className="mb-2 text-xs text-[var(--text-muted)]">Pod</div>
+          <div className="mb-2 text-xs text-[var(--text-muted)]">Pods</div>
           <div className="text-2xl font-bold">{cluster.pods.running}</div>
           <div className="flex gap-2 text-[10px]">
             <span className="text-amber-400">{cluster.pods.pending} Pending</span>
             <span className="text-red-400">{cluster.pods.failed} Failed</span>
           </div>
         </div>
-        <MetricCard label="CPU 使用率" value={cluster.cpu.used} total={cluster.cpu.total} unit="C" />
-        <MetricCard label="内存使用率" value={cluster.memory.used} total={cluster.memory.total} unit="GB" />
+        <MetricCard label="CPU Usage" value={cluster.cpu.used} total={cluster.cpu.total} unit="C" />
+        <MetricCard label="Memory Usage" value={cluster.memory.used} total={cluster.memory.total} unit="GB" />
       </div>
 
       {/* Component status */}
       <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]">
         <div className="border-b border-[var(--border-primary)] px-5 py-3">
-          <h3 className="text-sm font-semibold">基础设施组件</h3>
+          <h3 className="text-sm font-semibold">Infrastructure Components</h3>
         </div>
         <table className="w-full">
           <thead>
             <tr className="border-b border-[var(--border-primary)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-              <th className="px-5 py-2.5 text-left font-medium">组件</th>
-              <th className="px-5 py-2.5 text-left font-medium">命名空间</th>
-              <th className="px-5 py-2.5 text-left font-medium">状态</th>
-              <th className="px-5 py-2.5 text-left font-medium">副本</th>
+              <th className="px-5 py-2.5 text-left font-medium">Component</th>
+              <th className="px-5 py-2.5 text-left font-medium">Namespace</th>
+              <th className="px-5 py-2.5 text-left font-medium">Status</th>
+              <th className="px-5 py-2.5 text-left font-medium">Replicas</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-primary)]">

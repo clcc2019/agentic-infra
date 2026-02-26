@@ -1,7 +1,7 @@
-"""Monitor Agent - 监控系统配置与查询。
+"""Monitor Agent - Monitoring system configuration and query.
 
-负责 VictoriaMetrics / kube-prometheus-stack 的指标查询、告警规则管理、
-ServiceMonitor 配置和 Grafana Dashboard 设计。
+Handles VictoriaMetrics / kube-prometheus-stack metrics query, alert rule management,
+ServiceMonitor configuration, and Grafana Dashboard design.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ def create_monitor_agent(
     return Agent(
         agent_id="monitor-agent",
         name="MonitorAgent",
-        role="监控系统专家",
+        role="Monitoring System Expert",
         model=model or DeepSeek(id="deepseek-chat"),
         tools=all_tools,
         instructions=[instructions],

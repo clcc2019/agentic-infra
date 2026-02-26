@@ -1,14 +1,14 @@
 # =============================================================================
-# VictoriaLogs - Helm Chart 参数模板
+# VictoriaLogs - Helm Chart parameter template
 # =============================================================================
-# 支持两种部署模式:
-# - victoria-logs-single: 单节点，适合中小规模
-# - victoria-logs-cluster: 集群模式，适合大规模生产
+# Two deployment modes:
+# - victoria-logs-single: Single node, small/medium scale
+# - victoria-logs-cluster: Cluster mode, large production
 #
-# 图表: vm/victoria-logs-single 或 vm/victoria-logs-cluster
-# 参考: https://docs.victoriametrics.com/helm/victorialogs-single/
+# Charts: vm/victoria-logs-single or vm/victoria-logs-cluster
+# Reference: https://docs.victoriametrics.com/helm/victorialogs-single/
 #
-# [Agent 必填区] - AI Agent 需根据用户需求填写以下配置项
+# [Agent required] - AI Agent fills these per user requirements
 # =============================================================================
 
 global:
@@ -19,37 +19,37 @@ global:
     dnsDomain: cluster.local
 
 # -----------------------------------------------------------------------------
-# [Agent 必填] 模式选择
+# [Agent required] Mode selection
 # -----------------------------------------------------------------------------
-# 使用 victoria-logs-single 图表时: 配置 server 区块
-# 使用 victoria-logs-cluster 图表时: 需使用对应 chart 的 vlstorage/vlinsert/vlselect
-# 本模板以 single 为主，cluster 参数见文末注释
+# victoria-logs-single chart: configure server block
+# victoria-logs-cluster chart: use vlstorage/vlinsert/vlselect from that chart
+# This template focuses on single; cluster params see end comments
 # -----------------------------------------------------------------------------
 
 # =============================================================================
-# VLSingle 模式 - 与 victoria-logs-single 图表对应
+# VLSingle mode - matches victoria-logs-single chart
 # =============================================================================
 
 server:
   enabled: true
   replicaCount: 1
-  # [Agent 必填] 数据保留周期: h/d/w/y 或数字(月)
-  # 示例: "7d", "30d", "1" (1月)
+  # [Agent required] Retention: h/d/w/y or number (months)
+  # Example: "7d", "30d", "1" (1 month)
   retentionPeriod: "30d"
-  # [Agent 可选] 按磁盘使用量限制保留 (单位 GiB 或 百分比)
+  # [Agent optional] Limit retention by disk usage (GiB or percent)
   # retentionDiskSpaceUsage: "100Gi"
   # retentionMaxDiskUsagePercent: "80"
   persistentVolume:
     enabled: true
-    # [Agent 必填] 存储大小
+    # [Agent required] Storage size
     # small: 10Gi | medium: 50Gi | large: 100Gi+
     size: 50Gi
-    # [Agent 可选] StorageClass
+    # [Agent optional] StorageClass
     storageClassName: ""
     accessModes:
       - ReadWriteOnce
     mountPath: /storage
-  # [Agent 必填] 资源限制
+  # [Agent required] Resource limits
   resources:
     limits:
       cpu: "2"
@@ -57,7 +57,7 @@ server:
     requests:
       cpu: 500m
       memory: 512Mi
-  # 示例 sizing:
+  # Sizing examples:
   # small:  requests: { cpu: 250m, memory: 256Mi }, limits: { cpu: "1", memory: 1Gi }
   # medium: requests: { cpu: 500m, memory: 512Mi }, limits: { cpu: "2", memory: 2Gi }
   # large:  requests: { cpu: "1", memory: 1Gi }, limits: { cpu: "4", memory: 4Gi }
@@ -71,17 +71,17 @@ server:
     enabled: true
 
 # -----------------------------------------------------------------------------
-# Vector / Fluent-bit 日志采集集成
+# Vector / Fluent-bit log collection integration
 # -----------------------------------------------------------------------------
-# [Agent 必填] 启用内置 Vector 采集器，或使用外部 Fluent-bit/Vector 指向本服务
-# VictoriaLogs 支持 Elasticsearch 兼容 API，Vector/Fluent-bit 可配置为 elasticsearch sink
+# [Agent required] Enable built-in Vector collector, or use external Fluent-bit/Vector pointing here
+# VictoriaLogs supports Elasticsearch-compatible API; Vector/Fluent-bit can use elasticsearch sink
 # -----------------------------------------------------------------------------
 
-# 内置 Vector 采集器 (victoria-logs-single 图表内置)
+# Built-in Vector collector (victoria-logs-single chart built-in)
 vector:
   enabled: true
   role: Agent
-  # [Agent 可选] 自定义配置，覆盖默认 K8s 日志采集
+  # [Agent optional] Custom config, override default K8s log collection
   customConfig:
     data_dir: /vector-data-dir
     api:
@@ -106,15 +106,15 @@ vector:
         address: 0.0.0.0:9090
         inputs: [internal_metrics]
       vlogs:
-        # VictoriaLogs 使用 Elasticsearch 兼容 API
+        # VictoriaLogs uses Elasticsearch-compatible API
         type: elasticsearch
         inputs: [parser]
         mode: bulk
         api_version: v8
         compression: gzip
-        # [Agent 必填] 指向 VictoriaLogs 服务地址
-        # [Agent 必填] VictoriaLogs 服务地址 (按实际 release/namespace 修改)
-        # 使用 Elasticsearch 兼容 API
+        # [Agent required] VictoriaLogs service address
+        # [Agent required] VictoriaLogs URL (adjust release/namespace)
+        # Uses Elasticsearch-compatible API
         endpoints:
           - "http://victoria-logs-single.logging.svc.cluster.local:9428/insert/elasticsearch/"
         healthcheck:
@@ -127,15 +127,15 @@ vector:
             AccountID: "0"
             ProjectID: "0"
   resources: {}
-  # medium 示例:
+  # medium example:
   # resources:
   #   limits: { cpu: 500m, memory: 512Mi }
   #   requests: { cpu: 100m, memory: 128Mi }
 
 # -----------------------------------------------------------------------------
-# 外部 Fluent-bit 配置参考 (不在此 chart 内，仅作文档)
+# External Fluent-bit config reference (not in this chart, docs only)
 # -----------------------------------------------------------------------------
-# Fluent-bit 输出到 VictoriaLogs 示例:
+# Fluent-bit output to VictoriaLogs example:
 #   [OUTPUT]
 #     Name  es
 #     Match *
@@ -146,13 +146,13 @@ vector:
 # -----------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------
-# 仪表板
+# Dashboards
 # -----------------------------------------------------------------------------
 dashboards:
   enabled: true
 
 # =============================================================================
-# VLCluster 模式参数参考 (使用 victoria-logs-cluster 图表时)
+# VLCluster mode params reference (when using victoria-logs-cluster chart)
 # =============================================================================
 # vlstorage:
 #   replicaCount: 2
