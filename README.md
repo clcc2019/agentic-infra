@@ -10,7 +10,7 @@ Built on [Agno](https://github.com/agno-agi/agno) · Pluggable MCP + Skills Arch
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://python.org)
 [![K3s](https://img.shields.io/badge/K3s-Lightweight_K8s-FFC61C?logo=k3s&logoColor=white)](https://k3s.io)
 
-[English](#overview) · [中文](README_CN.md)
+[English](#overview) · [中文](README_CN.md) · [Project Page](https://clcc2019.github.io/agentic-infra/)
 
 </div>
 
