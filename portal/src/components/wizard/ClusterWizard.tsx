@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
+import { streamRun } from "@/lib/runtime-client";
 
 interface WizardStep {
   id: string;
@@ -32,10 +33,17 @@ interface SizingProfile {
   storageClass: string;
 }
 
+type DeploymentPhase = "idle" | "planning" | "planned" | "applying" | "completed" | "plan-error" | "apply-error";
+
 export function ClusterWizard() {
   const [currentStep, setCurrentStep] = useState(0);
-  const [deploying, setDeploying] = useState(false);
-  const [deployLog, setDeployLog] = useState<string[]>([]);
+  const [phase, setPhase] = useState<DeploymentPhase>("idle");
+  const [planOutput, setPlanOutput] = useState("");
+  const [applyOutput, setApplyOutput] = useState("");
+  const [runError, setRunError] = useState("");
+  const [planSessionId, setPlanSessionId] = useState<string>();
+  const [plannedScope, setPlannedScope] = useState<string>();
+  const [approved, setApproved] = useState(false);
 
   const [clusterConfig, setClusterConfig] = useState<ClusterConfig>({
     name: "",
@@ -54,65 +62,121 @@ export function ClusterWizard() {
     storageClass: "",
   });
 
-  const handleDeploy = useCallback(async () => {
-    setDeploying(true);
-    setDeployLog(["Connecting to Codex runtime..."]);
-
+  const deploymentScope = useMemo(() => {
     const selectedComponents = Object.entries(components)
       .filter(([, v]) => v)
       .map(([k]) => k);
 
-    const deployRequest = `Please execute cluster initialization deployment:
-Cluster name: ${clusterConfig.name}
-Cluster context: ${clusterConfig.context || "resolve with kubectl config current-context before acting"}
-Components to deploy: ${selectedComponents.join(", ")}
-Sizing profile: ${sizing.profile}
-StorageClass: ${sizing.storageClass || "default"}
-
-Use the infra-deploy-guide skill. Inspect and diff first, then deploy only the selected components.`;
-
-    try {
-      const response = await fetch("/api/runs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: deployRequest, stream: true, mode: "apply", approved: true }),
-      });
-
-      if (!response.ok) throw new Error(`Deployment request failed: ${response.status}`);
-
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
-
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const text = decoder.decode(value, { stream: true });
-          const lines = text.split("\n").filter((l) => l.startsWith("data: "));
-          for (const line of lines) {
-            const data = line.slice(6);
-            if (data === "[DONE]") continue;
-            try {
-              const event = JSON.parse(data);
-              if (event.content) {
-                setDeployLog((prev) => [...prev, event.content]);
-              }
-            } catch {
-              // skip non-JSON
-            }
-          }
-        }
-      }
-      setDeployLog((prev) => [...prev, "--- Deployment completed ---"]);
-    } catch (error) {
-      setDeployLog((prev) => [
-        ...prev,
-        `[Error] ${error instanceof Error ? error.message : "Deployment failed"}`,
-      ]);
-    } finally {
-      setDeploying(false);
-    }
+    return [
+      `Cluster name: ${clusterConfig.name.trim()}`,
+      `Kubernetes context: ${clusterConfig.context.trim() || "resolve current-context during planning and state it explicitly"}`,
+      `Components: ${selectedComponents.join(", ")}`,
+      `Sizing profile: ${sizing.profile}`,
+      `StorageClass: ${sizing.storageClass.trim() || "cluster default"}`,
+    ].join("\n");
   }, [clusterConfig, components, sizing]);
+
+  const planIsCurrent = Boolean(planSessionId && plannedScope === deploymentScope);
+  const busy = phase === "planning" || phase === "applying";
+
+  useEffect(() => {
+    if (plannedScope && plannedScope !== deploymentScope) {
+      setPlanSessionId(undefined);
+      setPlannedScope(undefined);
+      setApproved(false);
+      setPhase("idle");
+      setRunError("The configuration changed, so the previous plan and approval were invalidated.");
+    }
+  }, [deploymentScope, plannedScope]);
+
+  const handlePlan = useCallback(async () => {
+    const scopeSnapshot = deploymentScope;
+    setPhase("planning");
+    setPlanOutput("");
+    setApplyOutput("");
+    setRunError("");
+    setPlanSessionId(undefined);
+    setPlannedScope(undefined);
+    setApproved(false);
+
+    const planRequest = `Prepare a read-only cluster initialization deployment plan for this exact scope:
+${scopeSnapshot}
+
+Use the infra-deploy-guide skill. Do not install, apply, sync, push, restart, or change any resource.
+Inspect the target first and return:
+1. the exact Kubernetes context and namespaces;
+2. prerequisite and reachability evidence;
+3. Helm template/diff, kubectl diff, or Argo CD diff evidence as applicable;
+4. ordered execution commands scoped to the explicit context and namespaces;
+5. verification steps and a concrete rollback path.
+Stop after presenting the plan for human review.`;
+
+    let content = "";
+    try {
+      const result = await streamRun(
+        { message: planRequest, stream: true, mode: "plan", approved: false },
+        (event) => {
+          if (event.content) {
+            content += event.content;
+            setPlanOutput(content);
+          }
+        },
+      );
+      if (!result.sessionId) throw new Error("Planning completed without a resumable Codex session ID");
+      if (!content.trim()) throw new Error("Planning completed without a reviewable plan");
+      setPlanSessionId(result.sessionId);
+      setPlannedScope(scopeSnapshot);
+      setPhase("planned");
+    } catch (error) {
+      setRunError(error instanceof Error ? error.message : "Unable to generate deployment plan");
+      setPhase("plan-error");
+    }
+  }, [deploymentScope]);
+
+  const handleApply = useCallback(async () => {
+    if (!approved || !planSessionId || !plannedScope || plannedScope !== deploymentScope) {
+      setRunError("The deployment scope changed or the reviewed plan is no longer valid. Generate a new plan.");
+      return;
+    }
+
+    const approvedScope = plannedScope;
+    setPhase("applying");
+    setApplyOutput("");
+    setRunError("");
+    setApproved(false);
+
+    const applyRequest = `The user reviewed and explicitly approved the deployment plan from the previous turn.
+Execute only that plan for this unchanged scope:
+${approvedScope}
+
+Use the infra-deploy-guide skill. Reconfirm the exact context and rollback path before the first mutation,
+execute only the reviewed commands, stop on ambiguity or unexpected drift, and return verification evidence.`;
+
+    let content = "";
+    try {
+      await streamRun(
+        {
+          message: applyRequest,
+          session_id: planSessionId,
+          stream: true,
+          mode: "apply",
+          approved: true,
+        },
+        (event) => {
+          if (event.content) {
+            content += event.content;
+            setApplyOutput(content);
+          }
+        },
+      );
+      setPhase("completed");
+    } catch (error) {
+      setRunError(error instanceof Error ? error.message : "Deployment failed");
+      setPlanSessionId(undefined);
+      setPlannedScope(undefined);
+      setPhase("apply-error");
+    }
+  }, [approved, deploymentScope, planSessionId, plannedScope]);
 
   const canNext =
     currentStep === 0
@@ -271,6 +335,7 @@ Use the infra-deploy-guide skill. Inspect and diff first, then deploy only the s
               <table className="w-full text-xs">
                 <tbody className="divide-y divide-[var(--border-primary)]">
                   <tr><td className="py-1.5 text-[var(--text-muted)]">Cluster</td><td>{clusterConfig.name || "-"}</td></tr>
+                  <tr><td className="py-1.5 text-[var(--text-muted)]">Context</td><td>{clusterConfig.context || "resolve during planning"}</td></tr>
                   <tr><td className="py-1.5 text-[var(--text-muted)]">Profile</td><td className="capitalize">{sizing.profile}</td></tr>
                   <tr><td className="py-1.5 text-[var(--text-muted)]">StorageClass</td><td>{sizing.storageClass || "default"}</td></tr>
                   <tr>
@@ -287,21 +352,77 @@ Use the infra-deploy-guide skill. Inspect and diff first, then deploy only the s
               </table>
             </div>
 
-            {deployLog.length > 0 && (
-              <div className="max-h-60 overflow-y-auto rounded-lg bg-[var(--bg-primary)] p-4 font-mono text-xs text-[var(--text-secondary)]">
-                {deployLog.map((line, i) => (
-                  <div key={i} className="py-0.5">{line}</div>
-                ))}
+            {runError && (
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+                {runError}
               </div>
             )}
 
-            {!deploying && deployLog.length === 0 && (
+            {(phase === "planning" || planOutput) && (
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <div className="text-xs font-medium">Read-only Plan & Rollback</div>
+                  {planSessionId && <div className="font-mono text-[10px] text-[var(--text-muted)]">Session {planSessionId.slice(0, 8)}</div>}
+                </div>
+                <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg bg-[var(--bg-primary)] p-4 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {planOutput || "Codex is inspecting the target and preparing the plan..."}
+                </pre>
+              </div>
+            )}
+
+            {(phase === "applying" || applyOutput) && (
+              <div>
+                <div className="mb-2 text-xs font-medium">Apply & Verification</div>
+                <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg bg-[var(--bg-primary)] p-4 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {applyOutput || "Codex is applying the reviewed plan..."}
+                </pre>
+              </div>
+            )}
+
+            {phase === "completed" && (
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                The reviewed deployment plan completed. Verify the evidence above before closing the change.
+              </div>
+            )}
+
+            {phase !== "completed" && (
               <button
-                onClick={handleDeploy}
-                className="w-full rounded-lg bg-[var(--accent)] py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
+                onClick={() => void handlePlan()}
+                disabled={busy}
+                className="w-full rounded-lg border border-[var(--accent)] py-3 text-sm font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)]/10 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Start Deployment
+                {phase === "planning"
+                  ? "Generating Read-only Plan..."
+                  : phase === "applying"
+                    ? "Applying Reviewed Plan..."
+                    : planIsCurrent
+                      ? "Regenerate Plan"
+                      : "Generate Read-only Plan"}
               </button>
+            )}
+
+            {planIsCurrent && phase === "planned" && (
+              <div className="space-y-3 rounded-lg border border-[var(--border-primary)] p-4">
+                <label className="flex cursor-pointer items-start gap-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={approved}
+                    onChange={(event) => setApproved(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                  />
+                  <span>
+                    I reviewed the plan, diff evidence, target context, and rollback path above. I explicitly approve
+                    applying only this unchanged scope.
+                  </span>
+                </label>
+                <button
+                  onClick={() => void handleApply()}
+                  disabled={!approved}
+                  className="w-full rounded-lg bg-red-500 py-3 text-sm font-semibold text-white transition-colors hover:bg-red-400 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Apply Reviewed Plan
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -311,7 +432,7 @@ Use the infra-deploy-guide skill. Inspect and diff first, then deploy only the s
       <div className="mt-6 flex justify-between">
         <button
           onClick={() => setCurrentStep((s) => Math.max(0, s - 1))}
-          disabled={currentStep === 0}
+          disabled={currentStep === 0 || busy}
           className="rounded-lg border border-[var(--border-primary)] px-6 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
         >
           Previous
@@ -319,7 +440,7 @@ Use the infra-deploy-guide skill. Inspect and diff first, then deploy only the s
         {currentStep < STEPS.length - 1 && (
           <button
             onClick={() => setCurrentStep((s) => Math.min(STEPS.length - 1, s + 1))}
-            disabled={!canNext}
+            disabled={!canNext || busy}
             className="rounded-lg bg-[var(--accent)] px-6 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-40"
           >
             Next

@@ -94,6 +94,8 @@ curl -N http://localhost:8000/api/runs \
 
 Apply requests without `approved=true` return HTTP 409. Plan uses a `workspace-write` sandbox by default because kubectl-style CLIs require network access; runtime instructions prohibit mutations. Set `CODEX_PLAN_SANDBOX=read-only` for strict offline filesystem planning. The runtime preserves the user's Codex authentication and provider configuration; this project registers no MCP servers and explicitly directs Codex to native CLIs.
 
+The Portal cluster initialization wizard follows the same two-stage flow. It first generates the target context, diff evidence, execution steps, and rollback path in `plan` mode. Only after the user reviews the output and checks the explicit approval control does it resume that plan's `session_id` in `apply` mode. Any configuration change invalidates the old plan and approval.
+
 ## Create a skill
 
 ```text

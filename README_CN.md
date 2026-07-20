@@ -94,6 +94,8 @@ curl -N http://localhost:8000/api/runs \
 
 未提供 `approved=true` 的 apply 请求返回 HTTP 409。为允许 kubectl 等 CLI 访问集群网络，默认 plan 使用 `workspace-write` 沙箱并由运行时指令禁止变更；需要严格离线文件只读时设置 `CODEX_PLAN_SANDBOX=read-only`。运行时保留用户的 Codex 登录与 provider 配置，项目自身不注册 MCP，并明确要求 Codex 使用 CLI。
 
+Portal 的集群初始化向导使用同样的两阶段流程：先以 `plan` 模式生成目标 context、diff 证据、执行步骤和回滚路径；只有用户审阅并勾选明确授权后，才会使用该计划的 `session_id` 续接 `apply`。配置一旦变化，旧计划和授权自动失效，必须重新规划。
+
 ## 创建技能
 
 ```text

@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { ChatMessage } from "./ChatMessage";
 import { ChatInput } from "./ChatInput";
 import type { AgentMessage } from "@/lib/agui-client";
+import { streamRun } from "@/lib/runtime-client";
 
 interface ChatPanelProps {
   activeTarget: string;
@@ -43,65 +44,42 @@ export function ChatPanel({ targetName }: ChatPanelProps) {
       setMessages((prev) => [...prev, assistantMsg]);
 
       try {
-        const response = await fetch("/api/runs", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        await streamRun(
+          {
             message: content,
             session_id: sessionId,
             stream: true,
-          }),
-        });
-
-        if (!response.ok) {
-          throw new Error(`Request failed: ${response.status}`);
-        }
-
-        const reader = response.body?.getReader();
-        const decoder = new TextDecoder();
-
-        if (reader) {
-          let buffer = "";
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
-
-            for (const line of lines) {
-              if (line.startsWith("data: ")) {
-                const data = line.slice(6);
-                if (data === "[DONE]") continue;
-                try {
-                  const event = JSON.parse(data);
-                  if (event.session_id) {
-                    setSessionId(event.session_id);
-                  }
-                  if (event.content) {
-                    setMessages((prev) => {
-                      const updated = [...prev];
-                      const last = updated[updated.length - 1];
-                      if (last.role === "assistant") {
-                        last.content += event.content;
-                      }
-                      return updated;
-                    });
-                  }
-                } catch {
-                  // non-JSON SSE lines are fine to skip
+            mode: "plan",
+            approved: false,
+          },
+          (event) => {
+            if (event.session_id) setSessionId(event.session_id);
+            if (event.content) {
+              setMessages((prev) => {
+                const updated = [...prev];
+                const lastIndex = updated.length - 1;
+                const last = updated[lastIndex];
+                if (last.role === "assistant") {
+                  updated[lastIndex] = { ...last, content: last.content + event.content };
                 }
-              }
+                return updated;
+              });
             }
-          }
-        }
+          },
+        );
       } catch (error) {
         setMessages((prev) => {
           const updated = [...prev];
-          const last = updated[updated.length - 1];
+          const lastIndex = updated.length - 1;
+          const last = updated[lastIndex];
           if (last.role === "assistant") {
-            last.content = `[Connection error] ${error instanceof Error ? error.message : "Please check if the Codex runtime is running"}`;
+            const errorText = `[Runtime error] ${
+              error instanceof Error ? error.message : "Please check if the Codex runtime is running"
+            }`;
+            updated[lastIndex] = {
+              ...last,
+              content: last.content ? `${last.content}\n\n${errorText}` : errorText,
+            };
           }
           return updated;
         });
