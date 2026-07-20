@@ -1,306 +1,89 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="dark">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Agentic Infra — AI-Powered Kubernetes Infrastructure Management</title>
-<meta name="description" content="Turn natural language into infrastructure operations. LLM-powered agents for K8s cluster deployment and intelligent operations.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
-</head>
-<body>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Agentic Infra — Codex CLI + native CLIs + Skills" />
+    <title>Agentic Infra</title>
+    <style>
+      :root { color-scheme: dark; --bg:#090d16; --panel:#111827; --line:#273244; --text:#edf3ff; --muted:#98a6ba; --accent:#7c8cff; }
+      * { box-sizing: border-box; }
+      body { margin:0; background:radial-gradient(circle at 50% -20%,#263260 0,transparent 42%),var(--bg); color:var(--text); font:16px/1.65 Inter,ui-sans-serif,system-ui,sans-serif; }
+      a { color:inherit; }
+      .wrap { width:min(1080px,calc(100% - 40px)); margin:auto; }
+      nav { display:flex; align-items:center; justify-content:space-between; padding:24px 0; }
+      nav strong { letter-spacing:.04em; }
+      nav div { display:flex; gap:24px; color:var(--muted); font-size:14px; }
+      .hero { padding:100px 0 80px; text-align:center; }
+      .badge { display:inline-block; padding:6px 12px; border:1px solid #3b4770; border-radius:99px; color:#bdc7ff; font-size:13px; }
+      h1 { max-width:900px; margin:28px auto 20px; font-size:clamp(42px,7vw,76px); line-height:1.05; letter-spacing:-.045em; }
+      h1 span { color:#aab4ff; }
+      .hero p { max-width:760px; margin:0 auto; color:var(--muted); font-size:19px; }
+      .actions { display:flex; justify-content:center; gap:12px; margin-top:32px; }
+      .button { padding:11px 18px; border:1px solid var(--line); border-radius:10px; text-decoration:none; font-weight:600; }
+      .primary { background:var(--accent); border-color:var(--accent); color:white; }
+      section { padding:64px 0; }
+      h2 { margin:0 0 12px; font-size:34px; letter-spacing:-.025em; }
+      .lead { margin:0 0 28px; color:var(--muted); }
+      .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+      .card { padding:24px; border:1px solid var(--line); border-radius:16px; background:color-mix(in srgb,var(--panel) 88%,transparent); }
+      .card h3 { margin:0 0 8px; font-size:17px; }
+      .card p { margin:0; color:var(--muted); font-size:14px; }
+      pre { overflow:auto; margin:24px 0 0; padding:24px; border:1px solid var(--line); border-radius:16px; background:#080c13; color:#c8d2ff; }
+      .skills { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+      .skill { padding:16px 18px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+      .skill code { color:#b8c0ff; }
+      .skill small { display:block; margin-top:4px; color:var(--muted); }
+      footer { margin-top:50px; padding:30px 0; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
+      @media (max-width:760px) { nav div { display:none; } .hero { padding-top:60px; } .grid,.skills { grid-template-columns:1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav><strong>AGENTIC INFRA</strong><div><a href="#architecture">架构</a><a href="#skills">Skills</a><a href="https://github.com/clcc2019/agentic-infra">GitHub</a></div></nav>
+      <header class="hero">
+        <span class="badge">Codex CLI · Native CLIs · Skills</span>
+        <h1>让 <span>Codex</span> 直接操作基础设施</h1>
+        <p>不再维护额外的 Agent 框架和远程工具包装。Codex 读取领域 Skills，通过 kubectl、Helm、Argo CD、Git 与 SSH 完成 Kubernetes Day 0 到 Day 2 工作。</p>
+        <div class="actions"><a class="button primary" href="https://github.com/clcc2019/agentic-infra#quick-start">快速开始</a><a class="button" href="https://github.com/clcc2019/agentic-infra">查看源码</a></div>
+      </header>
 
-<!-- ══════════ Nav ══════════ -->
-<nav>
-  <div class="inner">
-    <a href="#" class="logo"><span class="mark">AI</span> Agentic Infra</a>
-    <div class="nav-links">
-      <a href="#features" id="navFeatures">Features</a>
-      <a href="#architecture" id="navArch">Architecture</a>
-      <a href="#agents" id="navAgents">Agents</a>
-      <a href="#mcp" id="navMcp">MCP Servers</a>
-      <a href="#skills" id="navSkills">Skills</a>
-      <a href="#developer" id="navDev">Author</a>
+      <section>
+        <div class="grid">
+          <article class="card"><h3>Codex 是唯一 Agent</h3><p>FastAPI 流式运行 codex exec，并使用原生 thread ID 续接会话。</p></article>
+          <article class="card"><h3>CLI 是执行面</h3><p>直接调用标准运维工具，减少协议层、服务发现与重复 schema。</p></article>
+          <article class="card"><h3>Skills 是能力层</h3><p>只加载匹配的操作流程；脚本与参考资料按需读取，保持上下文精简。</p></article>
+        </div>
+      </section>
+
+      <section id="architecture">
+        <h2>简单、可审计的链路</h2>
+        <p class="lead">默认 plan 只做非变更操作；apply 需要 API 明确批准，并限制在请求范围内。</p>
+        <pre>Portal / API
+    │  SSE / JSON
+    ▼
+FastAPI Runtime ─── SkillRegistry
+    │                   └── skills/*/SKILL.md
+    ▼
+codex exec --json
+    ├── kubectl / helm / argocd
+    ├── git / ssh / curl
+    └── skills/*/scripts/*</pre>
+      </section>
+
+      <section id="skills">
+        <h2>内置 Skills</h2>
+        <p class="lead">覆盖集群部署、故障诊断、可观测与中间件运维。</p>
+        <div class="skills">
+          <div class="skill"><code>$infra-deploy-guide</code><small>ArgoCD 与监控、日志基础设施</small></div>
+          <div class="skill"><code>$k3s-ops</code><small>K3s 安装、升级、备份恢复</small></div>
+          <div class="skill"><code>$k8s-diagnostic</code><small>Pod、Node、调度与资源诊断</small></div>
+          <div class="skill"><code>$monitoring-ops</code><small>PromQL、告警与容量规划</small></div>
+          <div class="skill"><code>$logging-ops</code><small>kubectl logs、LogsQL 与采集链路</small></div>
+          <div class="skill"><code>$middleware-ops</code><small>Redis、MySQL、Kafka、PostgreSQL</small></div>
+        </div>
+      </section>
+      <footer>Agentic Infra · Codex CLI + Native CLIs + Skills</footer>
     </div>
-    <div class="nav-right">
-      <button class="icon-btn lang-btn" onclick="toggleLang()" title="Toggle language" aria-label="Toggle language">EN</button>
-      <button class="icon-btn" onclick="toggleTheme()" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">🌙</button>
-      <a href="https://github.com/clcc2019/agentic-infra" target="_blank" class="gh">
-        <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.166 6.839 9.489.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.604-3.369-1.341-3.369-1.341-.454-1.155-1.11-1.462-1.11-1.462-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0112 6.836c.85.004 1.705.115 2.504.337 1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C19.138 20.163 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>
-        GitHub
-      </a>
-    </div>
-  </div>
-</nav>
-
-<!-- ══════════ Hero ══════════ -->
-<section class="hero">
-  <div class="container">
-    <div class="badge anim"><span class="dot"></span> <span id="heroBadge">Open Source · Apache 2.0</span></div>
-    <h1 class="anim d1">
-      <span id="heroTitle1">Infrastructure Ops</span><br>
-      <span class="gradient" id="heroTitle2">Powered by AI Agents</span>
-    </h1>
-    <p class="sub anim d2" id="heroSub"></p>
-    <div class="actions anim d3">
-      <a href="https://github.com/clcc2019/agentic-infra#quick-start" class="btn btn-primary" id="heroCta1">Get Started</a>
-      <a href="https://github.com/clcc2019/agentic-infra" class="btn btn-outline" id="heroCta2">View on GitHub →</a>
-    </div>
-    <div class="stats anim d4">
-      <div class="stat"><div class="num c1">87+</div><div class="label" id="statTools">MCP Tools</div></div>
-      <div class="stat"><div class="num c2">6</div><div class="label" id="statServers">MCP Servers</div></div>
-      <div class="stat"><div class="num c3">5</div><div class="label" id="statAgents">AI Agents</div></div>
-      <div class="stat"><div class="num c4">6</div><div class="label" id="statSkills">Skill Packs</div></div>
-    </div>
-  </div>
-</section>
-
-<!-- ══════════ Features ══════════ -->
-<section id="features">
-  <div class="container">
-    <div class="section-label"><span class="line"></span> <span id="featLabel">Capabilities</span></div>
-    <h2 id="featTitle">Built for Day 0 → Day 2</h2>
-    <p class="desc" id="featDesc"></p>
-    <div class="features-grid" id="featGrid"></div>
-  </div>
-</section>
-
-<!-- ══════════ Architecture ══════════ -->
-<section id="architecture" class="sec-alt">
-  <div class="container">
-    <div class="section-label"><span class="line"></span> <span id="archLabel">System Design</span></div>
-    <h2 id="archTitle">Architecture</h2>
-    <p class="desc" id="archDesc"></p>
-    <div class="arch-container">
-      <svg class="arch-svg" viewBox="0 0 880 520" xmlns="http://www.w3.org/2000/svg">
-        <!-- Layer 1: Web Portal -->
-        <rect class="layer-box" x="240" y="12" width="400" height="56"/>
-        <text class="layer-title" x="440" y="38" text-anchor="middle">Web Portal</text>
-        <text class="layer-subtitle" x="440" y="55" text-anchor="middle">Next.js + AG-UI Protocol</text>
-
-        <!-- Arrow 1→2 -->
-        <line class="conn-line" x1="440" y1="68" x2="440" y2="96"/>
-        <polygon class="conn-arrow" points="434,92 440,100 446,92"/>
-
-        <!-- Layer 2: AgentOS -->
-        <rect class="layer-box" x="40" y="100" width="800" height="240"/>
-        <text class="layer-title" x="440" y="126" text-anchor="middle">AgentOS Runtime</text>
-        <text class="layer-subtitle" x="440" y="142" text-anchor="middle">Agno Framework + FastAPI</text>
-
-        <!-- OpsTeam -->
-        <rect class="layer-box-inner" x="68" y="158" width="200" height="160"/>
-        <text class="node-label" x="168" y="178" text-anchor="middle">OpsTeam</text>
-        <text class="node-sub" x="168" y="192" text-anchor="middle">route mode</text>
-        <rect class="layer-box-inner" x="88" y="204" width="160" height="28" style="fill:var(--accent);opacity:.12"/>
-        <text class="node-label" x="168" y="223" text-anchor="middle" style="font-size:10px">MonitorAgent</text>
-        <rect class="layer-box-inner" x="88" y="238" width="160" height="28" style="fill:var(--green);opacity:.12"/>
-        <text class="node-label" x="168" y="257" text-anchor="middle" style="font-size:10px">LoggingAgent</text>
-        <rect class="layer-box-inner" x="88" y="272" width="160" height="28" style="fill:var(--rose);opacity:.12"/>
-        <text class="node-label" x="168" y="291" text-anchor="middle" style="font-size:10px">MaintenanceAgent</text>
-
-        <!-- InfraTeam -->
-        <rect class="layer-box-inner" x="296" y="158" width="200" height="160"/>
-        <text class="node-label" x="396" y="178" text-anchor="middle">InfraTeam</text>
-        <text class="node-sub" x="396" y="192" text-anchor="middle">coordinate mode</text>
-        <rect class="layer-box-inner" x="316" y="204" width="160" height="28" style="fill:var(--violet);opacity:.12"/>
-        <text class="node-label" x="396" y="223" text-anchor="middle" style="font-size:10px">InfraDeployAgent</text>
-        <rect class="layer-box-inner" x="316" y="238" width="160" height="28" style="fill:var(--amber);opacity:.12"/>
-        <text class="node-label" x="396" y="257" text-anchor="middle" style="font-size:10px">MiddlewareAgent</text>
-        <rect class="layer-box-inner" x="316" y="272" width="160" height="28" style="fill:var(--accent);opacity:.12"/>
-        <text class="node-label" x="396" y="291" text-anchor="middle" style="font-size:10px">MonitorAgent</text>
-
-        <!-- Skills -->
-        <rect class="layer-box-inner" x="524" y="158" width="140" height="100"/>
-        <text class="node-label" x="594" y="178" text-anchor="middle">Skills</text>
-        <text class="node-sub" x="594" y="196" text-anchor="middle">k3s-ops</text>
-        <text class="node-sub" x="594" y="210" text-anchor="middle">k8s-diagnostic</text>
-        <text class="node-sub" x="594" y="224" text-anchor="middle">monitoring-ops</text>
-        <text class="node-sub" x="594" y="238" text-anchor="middle">logging-ops</text>
-        <text class="node-sub" x="594" y="252" text-anchor="middle">middleware-ops</text>
-
-        <!-- Workflows + PromptBuilder -->
-        <rect class="layer-box-inner" x="692" y="158" width="126" height="60"/>
-        <text class="node-label" x="755" y="182" text-anchor="middle">Workflows</text>
-        <text class="node-sub" x="755" y="196" text-anchor="middle" style="font-size:8.5px">Bootstrap · Deploy</text>
-
-        <rect class="layer-box-inner" x="692" y="230" width="126" height="36"/>
-        <text class="node-label" x="755" y="253" text-anchor="middle">PromptBuilder</text>
-
-        <!-- Arrow 2→3 -->
-        <line class="conn-line" x1="440" y1="340" x2="440" y2="368"/>
-        <polygon class="conn-arrow" points="434,364 440,372 446,364"/>
-
-        <!-- Layer 3: MCP Servers -->
-        <rect class="layer-box" x="40" y="372" width="800" height="136"/>
-        <text class="layer-title" x="440" y="398" text-anchor="middle">MCP Servers</text>
-
-        <rect class="layer-box-inner" x="68" y="412" width="120" height="76"/>
-        <text class="node-label" x="128" y="434" text-anchor="middle">linux-mcp</text>
-        <text class="node-sub" x="128" y="450" text-anchor="middle">SSH Operations</text>
-        <text class="tool-count" x="128" y="474" text-anchor="middle">22 tools</text>
-
-        <rect class="layer-box-inner" x="204" y="412" width="120" height="76"/>
-        <text class="node-label" x="264" y="434" text-anchor="middle">k8s-mcp</text>
-        <text class="node-sub" x="264" y="450" text-anchor="middle">API Server</text>
-        <text class="tool-count" x="264" y="474" text-anchor="middle">19 tools</text>
-
-        <rect class="layer-box-inner" x="340" y="412" width="120" height="76"/>
-        <text class="node-label" x="400" y="434" text-anchor="middle">argocd-mcp</text>
-        <text class="node-sub" x="400" y="450" text-anchor="middle">GitOps</text>
-        <text class="tool-count" x="400" y="474" text-anchor="middle">11 tools</text>
-
-        <rect class="layer-box-inner" x="476" y="412" width="120" height="76"/>
-        <text class="node-label" x="536" y="434" text-anchor="middle">deploy-mcp</text>
-        <text class="node-sub" x="536" y="450" text-anchor="middle">Helm / kubectl</text>
-        <text class="tool-count" x="536" y="474" text-anchor="middle">21 tools</text>
-
-        <rect class="layer-box-inner" x="612" y="412" width="120" height="76"/>
-        <text class="node-label" x="672" y="434" text-anchor="middle">gitops-mcp</text>
-        <text class="node-sub" x="672" y="450" text-anchor="middle">Git / Manifests</text>
-        <text class="tool-count" x="672" y="474" text-anchor="middle">14 tools</text>
-
-        <rect class="layer-box-inner" x="748" y="412" width="74" height="76"/>
-        <text class="node-label" x="785" y="434" text-anchor="middle" style="font-size:9.5px">aianalysis</text>
-        <text class="node-sub" x="785" y="450" text-anchor="middle">Metrics</text>
-        <text class="node-sub" x="785" y="464" text-anchor="middle">Logs</text>
-      </svg>
-    </div>
-  </div>
-</section>
-
-<!-- ══════════ Agents ══════════ -->
-<section id="agents">
-  <div class="container">
-    <div class="section-label"><span class="line"></span> <span id="agentLabel">AI Agents</span></div>
-    <h2 id="agentTitle">5 Specialized Agents</h2>
-    <p class="desc" id="agentDesc"></p>
-    <div class="agents-grid" id="agentGrid"></div>
-  </div>
-</section>
-
-<!-- ══════════ MCP Servers ══════════ -->
-<section id="mcp" class="sec-alt">
-  <div class="container">
-    <div class="section-label"><span class="line"></span> <span id="mcpLabel">Tool Layer</span></div>
-    <h2 id="mcpTitle">MCP Servers</h2>
-    <p class="desc" id="mcpDesc"></p>
-    <div class="mcp-wrap">
-      <table class="mcp-table">
-        <thead><tr>
-          <th id="thServer">Server</th>
-          <th id="thPort">Port</th>
-          <th id="thTools">Tools</th>
-          <th id="thDescr">Description</th>
-        </tr></thead>
-        <tbody id="mcpBody"></tbody>
-      </table>
-    </div>
-    <div class="code-block"><span class="hl-cmt"># mcp_servers.yaml</span>
-servers:
-  - name: <span class="hl-key">my-custom-mcp</span>
-    url: <span class="hl-val">http://localhost:9090/mcp</span>
-    description: My custom operations server
-    enabled: <span class="hl-key">true</span>
-    tags: [custom, ops]
-    trigger_keywords: [custom, special]</div>
-  </div>
-</section>
-
-<!-- ══════════ Skills ══════════ -->
-<section id="skills">
-  <div class="container">
-    <div class="section-label"><span class="line"></span> <span id="skillLabel">Knowledge Layer</span></div>
-    <h2 id="skillTitle">Skills System</h2>
-    <p class="desc" id="skillDesc"></p>
-    <div class="skills-flow">
-      <div class="step" style="border-color:var(--accent);color:var(--accent)" id="skillStep1">Discovery</div>
-      <span class="arrow">→</span>
-      <div class="step" style="border-color:var(--violet);color:var(--violet)" id="skillStep2">Activation</div>
-      <span class="arrow">→</span>
-      <div class="step" style="border-color:var(--green);color:var(--green)" id="skillStep3">Execution</div>
-    </div>
-    <div class="skill-tree"><span class="t-dir">skills/k3s-ops/</span>
-├── <span class="t-file">SKILL.md</span>              <span class="t-cmt"># Instructions + trigger keywords</span>
-├── <span class="t-dir">scripts/</span>
-│   ├── <span class="t-file">install_k3s_server.sh</span>
-│   ├── <span class="t-file">install_k3s_agent.sh</span>
-│   ├── <span class="t-file">k3s_health_check.sh</span>
-│   └── <span class="t-file">k3s_backup.sh</span>
-└── <span class="t-dir">references/</span>
-    └── <span class="t-file">k3s_config_options.md</span></div>
-    <div class="skill-tags">
-      <div class="skill-tag"><span class="dot" style="background:var(--accent)"></span> k3s-ops</div>
-      <div class="skill-tag"><span class="dot" style="background:var(--rose)"></span> k8s-diagnostic</div>
-      <div class="skill-tag"><span class="dot" style="background:var(--green)"></span> monitoring-ops</div>
-      <div class="skill-tag"><span class="dot" style="background:var(--cyan)"></span> logging-ops</div>
-      <div class="skill-tag"><span class="dot" style="background:var(--violet)"></span> infra-deploy-guide</div>
-      <div class="skill-tag"><span class="dot" style="background:var(--amber)"></span> middleware-ops</div>
-    </div>
-  </div>
-</section>
-
-<!-- ══════════ Workflows ══════════ -->
-<section id="workflows" class="sec-alt">
-  <div class="container">
-    <div class="section-label"><span class="line"></span> <span id="wfLabel">Automation</span></div>
-    <h2 id="wfTitle">Workflows</h2>
-    <p class="desc" id="wfDesc"></p>
-    <div class="wf-card" id="wfBootstrap">
-      <h4 class="wf-title">ClusterBootstrap <span class="tag">Workflow</span></h4>
-      <div class="wf-steps"></div>
-    </div>
-    <div class="wf-card" id="wfK3s">
-      <h4 class="wf-title">K3s Deployment <span class="tag">SSH E2E</span></h4>
-      <div class="wf-steps"></div>
-    </div>
-  </div>
-</section>
-
-<!-- ══════════ Tech Stack ══════════ -->
-<section id="tech">
-  <div class="container">
-    <div class="section-label"><span class="line"></span> <span id="techLabel">Built With</span></div>
-    <h2 id="techTitle">Tech Stack</h2>
-    <p class="desc" id="techDesc"></p>
-    <div class="tech-grid" id="techGrid"></div>
-  </div>
-</section>
-
-<!-- ══════════ CTA ══════════ -->
-<section style="text-align:center;padding:72px 0">
-  <div class="container">
-    <h2 style="margin-bottom:14px" id="ctaTitle">Ready to Automate?</h2>
-    <p class="desc" style="margin:0 auto 28px;text-align:center" id="ctaDesc"></p>
-    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
-      <a href="https://github.com/clcc2019/agentic-infra#quick-start" class="btn btn-primary" id="ctaBtn1">Quick Start Guide</a>
-      <a href="https://github.com/clcc2019/agentic-infra" class="btn btn-outline" id="ctaBtn2">Star on GitHub ⭐</a>
-    </div>
-  </div>
-</section>
-
-<!-- ══════════ Developer ══════════ -->
-<section id="developer" class="sec-alt">
-  <div class="container">
-    <div class="section-label"><span class="line"></span> <span id="devLabel">Author</span></div>
-    <h2 id="devTitle">About the Developer</h2>
-    <div class="dev-card" id="devCard"></div>
-  </div>
-</section>
-
-<!-- ══════════ Footer ══════════ -->
-<footer>
-  <div class="container">
-    <div class="f-links">
-      <a href="https://github.com/clcc2019/agentic-infra">GitHub</a>
-      <a href="https://github.com/clcc2019/agentic-infra/issues">Issues</a>
-      <a href="https://github.com/clcc2019/agentic-infra/blob/main/LICENSE">License</a>
-    </div>
-    <p>Agentic Infra · Apache 2.0 · Built with Agno + MCP</p>
-  </div>
-</footer>
-
-<script src="js/main.js"></script>
-</body>
+  </body>
 </html>

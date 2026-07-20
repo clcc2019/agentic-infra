@@ -1,6 +1,8 @@
 FROM node:22-alpine AS builder
 
 WORKDIR /app
+ARG AGENTIC_INFRA_API_URL=http://agentic-infra:8000
+ENV AGENTIC_INFRA_API_URL=$AGENTIC_INFRA_API_URL
 COPY package.json ./
 RUN npm install
 COPY . .
@@ -10,6 +12,7 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
+ENV AGENTIC_INFRA_API_URL=http://agentic-infra:8000
 
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static

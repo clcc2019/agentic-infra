@@ -7,6 +7,7 @@ __pycache__/
 
 node_modules/
 .next/
+*.tsbuildinfo
 dist/
 
 .DS_Store

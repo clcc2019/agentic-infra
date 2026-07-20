@@ -4,16 +4,14 @@ import { useState } from "react";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { ClusterWizard } from "@/components/wizard/ClusterWizard";
 import { ClusterDashboard } from "@/components/dashboard/ClusterDashboard";
-import { ApprovalPanel } from "@/components/approval/ApprovalPanel";
-import { AGENTS, TEAMS } from "@/lib/agui-client";
+import { AGENTS } from "@/lib/agui-client";
 
-type Page = "chat" | "dashboard" | "wizard" | "approval";
+type Page = "chat" | "dashboard" | "wizard";
 
 const NAV_ITEMS: { id: Page; label: string; icon: string }[] = [
   { id: "chat", label: "Ops Chat", icon: "chat" },
-  { id: "dashboard", label: "Cluster Dashboard", icon: "dashboard" },
+  { id: "dashboard", label: "Runtime & Skills", icon: "dashboard" },
   { id: "wizard", label: "Cluster Init", icon: "wizard" },
-  { id: "approval", label: "Approval", icon: "approval" },
 ];
 
 function NavIcon({ type, className }: { type: string; className?: string }) {
@@ -41,13 +39,6 @@ function NavIcon({ type, className }: { type: string; className?: string }) {
           <path d="M12 6v6l4 2" />
         </svg>
       );
-    case "approval":
-      return (
-        <svg className={cn} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M9 11l3 3L22 4" />
-          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-        </svg>
-      );
     default:
       return null;
   }
@@ -55,9 +46,9 @@ function NavIcon({ type, className }: { type: string; className?: string }) {
 
 export default function Home() {
   const [activePage, setActivePage] = useState<Page>("chat");
-  const [activeTarget, setActiveTarget] = useState("ops-team");
+  const [activeTarget, setActiveTarget] = useState("codex");
 
-  const currentTarget = TEAMS.find((t) => t.id === activeTarget) || AGENTS.find((a) => a.id === activeTarget);
+  const currentTarget = AGENTS.find((agent) => agent.id === activeTarget);
   const targetName = currentTarget?.name || activeTarget;
 
   return (
@@ -99,46 +90,15 @@ export default function Home() {
             >
               <NavIcon type={item.icon} />
               <span className="text-xs font-medium">{item.label}</span>
-              {item.id === "approval" && (
-                <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[9px] font-bold text-white">2</span>
-              )}
             </button>
           ))}
         </div>
 
-        {/* Chat-specific: Teams & Agents (only shown on chat page) */}
+        {/* Chat-specific: Codex runtime */}
         {activePage === "chat" && (
           <>
             <div className="px-3 pt-4">
-              <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Teams</p>
-              {TEAMS.map((team) => (
-                <button
-                  key={team.id}
-                  onClick={() => setActiveTarget(team.id)}
-                  className={`mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
-                    activeTarget === team.id
-                      ? "bg-[var(--accent)]/10 text-[var(--accent)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
-                  }`}
-                >
-                  <div className="flex h-6 w-6 items-center justify-center rounded bg-[var(--bg-tertiary)]">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                      <circle cx="9" cy="7" r="4" />
-                      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                    </svg>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-[11px] font-medium">{team.name}</div>
-                    <div className="truncate text-[9px] text-[var(--text-muted)]">{team.description}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            <div className="px-3 pt-3">
-              <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Agents</p>
+              <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Runtime</p>
               {AGENTS.map((agent) => (
                 <button
                   key={agent.id}
@@ -162,7 +122,7 @@ export default function Home() {
 
         {/* Footer */}
         <div className="mt-auto border-t border-[var(--border-primary)] px-5 py-3">
-          <p className="text-[10px] text-[var(--text-muted)]">Powered by Agno AgentOS</p>
+          <p className="text-[10px] text-[var(--text-muted)]">Powered by Codex CLI + Skills</p>
         </div>
       </aside>
 
@@ -171,7 +131,6 @@ export default function Home() {
         {activePage === "chat" && <ChatPanel activeTarget={activeTarget} targetName={targetName} />}
         {activePage === "dashboard" && <ClusterDashboard />}
         {activePage === "wizard" && <ClusterWizard />}
-        {activePage === "approval" && <ApprovalPanel />}
       </main>
     </div>
   );

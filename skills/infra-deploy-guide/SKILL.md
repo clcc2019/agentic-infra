@@ -1,10 +1,9 @@
 ---
 name: infra-deploy-guide
 description: |
-  Infrastructure deployment guide. For Kubernetes cluster initialization, ArgoCD deployment, VictoriaMetrics monitoring stack deployment,
-  VictoriaLogs logging stack deployment, kube-prometheus-stack metrics collection deployment.
-  触发场景：集群初始化、基础设施部署、监控系统搭建、日志系统搭建、ArgoCD GitOps 配置。
-allowed-tools: helm_deploy helm_status kubectl_get kubectl_apply create_namespace update_helm_values create_argocd_app_manifest git_commit_and_push
+  Deploy Kubernetes infrastructure with kubectl, Helm, Argo CD CLI, and Git. Use for cluster initialization,
+  GitOps setup, ArgoCD deployment, VictoriaMetrics, VictoriaLogs, kube-prometheus-stack, monitoring or logging stack installation.
+  适用于集群初始化、基础设施部署、监控系统搭建、日志系统搭建和 ArgoCD GitOps 配置。
 ---
 
 # Infrastructure Deployment Guide
@@ -12,9 +11,10 @@ allowed-tools: helm_deploy helm_status kubectl_get kubectl_apply create_namespac
 ## Cluster Initialization Deployment Flow
 
 ### Prerequisite Check
-1. Confirm target cluster kubeconfig is reachable
-2. Confirm Helm repositories are configured
-3. Confirm GitOps repository is accessible
+1. Run `kubectl config current-context` and state the exact target context.
+2. Confirm cluster reachability with `kubectl cluster-info`.
+3. Confirm Helm repositories and GitOps repository access.
+4. Run read-only diff/template commands before requesting apply approval.
 
 ### Deployment Order (Dependencies)
 
@@ -114,6 +114,13 @@ Verification:
 | KPS | remote_write OK | Prometheus targets page |
 | VictoriaLogs | Server running | `kubectl get pods -n logging` |
 | VictoriaLogs | Log writing | LogsQL: `*` |
+
+## Safety
+
+- Use `helm template`, `helm diff upgrade`, `kubectl diff`, and `argocd app diff` before mutations.
+- Require explicit approval for install, upgrade, sync, rollback, delete, scale, or Git push.
+- Scope every kubectl and Helm command to an explicit context and namespace.
+- Never put repository tokens, kubeconfig contents, or generated passwords in output.
 
 ## Troubleshooting
 

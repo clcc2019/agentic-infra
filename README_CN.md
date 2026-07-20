@@ -1,247 +1,136 @@
-<div align="center">
-
 # Agentic Infra
 
-**AI 驱动的 Kubernetes 基础设施管理平台**
+基于 Codex CLI、原生运维 CLI 与 Skills 的 Kubernetes 基础设施操作平台。
 
-基于 [Agno](https://github.com/agno-agi/agno) · 可插拔 MCP + Skills 架构 · K3s 原生
+[English](README.md)
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://python.org)
-[![K3s](https://img.shields.io/badge/K3s-Lightweight_K8s-FFC61C?logo=k3s&logoColor=white)](https://k3s.io)
+## 项目理念
 
-[English](README.md) · [中文](#概述)
+Agentic Infra 不再实现一套 Agent 框架，也不把每个命令包装成远程 MCP 工具。Codex 本身就是 Agent Runtime：负责理解意图、读取技能、规划步骤、调用命令并汇总证据。
 
-</div>
-
----
-
-## 概述
-
-Agentic Infra 将自然语言转化为基础设施操作。通过 LLM 驱动的 AI Agent，实现 Kubernetes 集群自动部署（Day 0/1）和智能运维（Day 2）—— 从通过 SSH 自动搭建 K3s 集群，到通过对话式 AI 诊断 Pod 故障。
-
-### 核心特性
-
-- **K3s 自动部署** — 通过 SSH 在裸金属或虚拟机上自动部署轻量级 Kubernetes 集群，无需人工干预
-- **可插拔 MCP Server** — 6 个 MCP Server（87+ 工具），从 YAML 配置动态发现和加载
-- **可插拔 Skills** — 领域知识从文件系统热加载，自动匹配用户查询
-- **多 Agent 团队** — 5 个专业 Agent 组成 2 个团队，支持路由和协调模式
-- **GitOps 原生** — ArgoCD 驱动的部署流程，内置人工审批关卡
-- **全栈可观测** — VictoriaMetrics + kube-prometheus-stack + VictoriaLogs
+- **Codex 是唯一 Agent**：后端直接运行 `codex exec --json`，支持事件流和会话续接。
+- **CLI 是统一执行面**：使用 `kubectl`、`helm`、`argocd`、`git`、`ssh`、`curl` 和技能脚本。
+- **Skills 是领域能力层**：SKILL.md 保存流程和判断规则，`scripts/` 保存确定性操作，`references/` 按需加载。
+- **变更边界在运行时**：默认 `plan` 只允许非变更操作；`apply` 必须显式提交 `approved=true`，且批准只覆盖请求中的明确范围。
+- **MCP 仅为历史兼容**：旧实现保存在 `legacy/`，不进入默认依赖、镜像或启动链路。
 
 ## 架构
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    Web Portal                           │
-│              Next.js + AG-UI Protocol                   │
-└──────────────────────┬──────────────────────────────────┘
-                       │
-┌──────────────────────▼──────────────────────────────────┐
-│                 AgentOS Runtime                          │
-│              Agno Framework + FastAPI                    │
-│                                                         │
-│  ┌─────────────┐  ┌──────────────┐  ┌───────────────┐  │
-│  │  OpsTeam    │  │  InfraTeam   │  │   Workflows   │  │
-│  │  (route)    │  │ (coordinate) │  │               │  │
-│  │ ┌─────────┐ │  │ ┌──────────┐ │  │ Bootstrap     │  │
-│  │ │Monitor  │ │  │ │InfraDeploy│ │  │ ComponentDeploy│ │
-│  │ │Logging  │ │  │ │Middleware│ │  │               │  │
-│  │ │Maintain │ │  │ │Monitor   │ │  │               │  │
-│  │ └─────────┘ │  │ └──────────┘ │  └───────────────┘  │
-│  └─────────────┘  └──────────────┘                      │
-│         │                  │          ┌──────────────┐   │
-│         │    Skills        │          │ PromptBuilder│   │
-│         │  ┌──────────┐   │          └──────────────┘   │
-│         │  │ k3s-ops  │   │                             │
-│         │  │ k8s-diag │   │                             │
-│         │  │ monitor  │   │                             │
-│         │  │ logging  │   │                             │
-│         │  │ infra    │   │                             │
-│         │  │ middleware│  │                             │
-│         │  └──────────┘   │                             │
-└─────────┼─────────────────┼─────────────────────────────┘
-          │                 │
-┌─────────▼─────────────────▼─────────────────────────────┐
-│                    MCP Servers                           │
-│                                                         │
-│  ┌────────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ │
-│  │ linux-mcp  │ │ k8s-mcp  │ │argocd-mcp│ │deploy-mcp│ │
-│  │  SSH ops   │ │apiserver │ │  GitOps   │ │Helm/kubectl│ │
-│  └────────────┘ └──────────┘ └──────────┘ └──────────┘ │
-│  ┌────────────┐ ┌──────────┐                            │
-│  │ gitops-mcp │ │aianalysis│                            │
-│  │ Git/manifests│ │Prometheus│                           │
-│  └────────────┘ └──────────┘                            │
-└─────────────────────────────────────────────────────────┘
+```text
+Portal / API Client
+        │  SSE / JSON
+        ▼
+FastAPI Runtime ── SkillRegistry
+        │              │
+        │              └─ skills/*/SKILL.md
+        ▼
+ codex exec --json
+        │
+        ├─ kubectl / helm / argocd
+        ├─ git / ssh / curl
+        └─ skills/*/scripts/*
 ```
 
-## 项目结构
+## 内置技能
 
-```
-agentic-infra/
-├── agent-os/                  # AgentOS 核心服务
-│   ├── agents/                # 5 个专业 Agent
-│   ├── teams/                 # 2 个团队编排器（路由 + 协调）
-│   ├── workflows/             # 集群初始化 + 组件部署工作流
-│   ├── tools/                 # MCPRegistry, AgentFactory, PromptBuilder
-│   ├── skills/                # 6 个可插拔技能包
-│   │   ├── k3s-ops/           #   K3s 部署与维护
-│   │   ├── k8s-diagnostic/    #   K8s 故障诊断
-│   │   ├── monitoring-ops/    #   VictoriaMetrics 运维
-│   │   ├── logging-ops/       #   VictoriaLogs 运维
-│   │   ├── infra-deploy-guide/#   基础设施部署指南
-│   │   └── middleware-ops/    #   中间件运维
-│   ├── prompts/               # 分层 Prompt 构建器
-│   └── knowledge/             # Runbooks
-├── mcp-servers/               # 6 个 MCP Server（87+ 工具）
-│   ├── linux-mcp/             #   SSH 远程操作（22 个工具）
-│   ├── k8s-mcp/               #   K8s apiserver 直连（19 个工具）
-│   ├── argocd-mcp/            #   ArgoCD 管理（11 个工具）
-│   ├── deploy-mcp/            #   Helm + kubectl（21 个工具）
-│   ├── gitops-mcp/            #   Git + 清单生成（14 个工具）
-│   └── aianalysis-mcp/        #   可观测性查询
-├── charts/                    # Helm values 模板
-├── portal/                    # Next.js Web UI
-└── deploy/                    # Docker Compose + K8s 部署清单
-```
+- `infra-deploy-guide`：ArgoCD、VictoriaMetrics、VictoriaLogs、kube-prometheus-stack
+- `k3s-ops`：K3s 安装、扩容、升级、备份恢复与维护
+- `k8s-diagnostic`：Pod、Node、调度、资源压力与探针故障诊断
+- `monitoring-ops`：PromQL、告警、巡检与容量规划
+- `logging-ops`：kubectl logs、LogsQL、VictoriaLogs 与采集链路
+- `middleware-ops`：Redis、MySQL、Kafka、PostgreSQL 的 Helm 运维
+
+每轮最多匹配 `MAX_MATCHED_SKILLS` 个技能。Codex 先完整读取匹配到的 SKILL.md，再按需读取 references 或运行 scripts。
 
 ## 快速开始
 
-### 前置条件
-
-- Python 3.12+
-- Docker & Docker Compose
-- 至少一个 LLM API Key（Anthropic 或 DeepSeek）
-
-### 本地开发
+前置条件：Python 3.12+、[Codex CLI](https://developers.openai.com/codex/cli/)；按任务安装 kubectl、Helm、Argo CD CLI、ssh 等工具。
 
 ```bash
-# 克隆项目
-git clone git@github.com:clcc2019/agentic-infra.git
-cd agentic-infra
-
-# 配置环境变量
 cp .env.example .env
-# 编辑 .env，至少填入一个 LLM API Key
-
-# 启动全栈
-cd deploy && docker-compose up -d
-
-# 访问地址
-# Portal:      http://localhost:3000
-# AgentOS API: http://localhost:8000/docs
+uv sync --extra dev
+codex login
+uv run agentic-infra
 ```
 
-### 仅启动 AgentOS（开发模式）
+打开：
+
+- Portal：`http://localhost:3000`
+- API 文档：`http://localhost:8000/docs`
+- 健康检查：`http://localhost:8000/health`
+
+启动前端：
 
 ```bash
-uv venv --python 3.12 && source .venv/bin/activate
-uv pip install -e .
-fastapi dev agent-os/app.py
+cd portal
+npm install
+npm run dev
 ```
 
-## Agent 能力矩阵
+## API
 
-| Agent | 模型 | 职责 | MCP 工具 |
-|-------|------|------|----------|
-| **MonitorAgent** | DeepSeek | 指标查询、告警规则、Dashboard | aianalysis-mcp |
-| **LoggingAgent** | DeepSeek | 日志查询分析、采集配置 | aianalysis-mcp |
-| **MaintenanceAgent** | Claude | Pod/节点诊断、集群健康检查 | aianalysis + k8s-mcp + linux-mcp |
-| **InfraDeployAgent** | Claude | K3s 部署、基础设施初始化（ArgoCD/VM/VL） | linux + k8s + argocd + deploy + gitops |
-| **MiddlewareAgent** | Claude | 中间件生命周期管理（Redis/MySQL/Kafka） | argocd + deploy + gitops |
+非变更规划或诊断：
 
-## MCP Server 列表
+```bash
+curl -N http://localhost:8000/api/runs \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"检查当前集群 Pod 异常","stream":true}'
+```
 
-| Server | 端口 | 工具数 | 说明 |
-|--------|------|--------|------|
-| **linux-mcp** | 8085 | 22 | SSH 远程执行、系统信息、服务管理、网络检测 |
-| **k8s-mcp** | 8086 | 19 | K8s apiserver 直连 — Pod/Node/Namespace/Resource CRUD、exec、logs |
-| **argocd-mcp** | 8082 | 11 | ArgoCD 应用生命周期管理、同步、回滚、仓库管理 |
-| **deploy-mcp** | 8083 | 21 | Helm 安装/升级/回滚、kubectl 资源操作 |
-| **gitops-mcp** | 8084 | 14 | Git clone/commit/push、Helm values 更新、清单生成 |
-| **aianalysis-mcp** | 8081 | — | Prometheus 查询、VictoriaLogs 日志分析、告警、链路追踪 |
+响应为 SSE，其中 `thread.started` 事件包含 `session_id`。后续请求传回该值即可续接 Codex 会话。
 
-### 可插拔 MCP 配置
+执行变更必须明确批准：
 
-所有 MCP Server 声明在 `mcp_servers.yaml` 中 —— 新增 Server 无需修改 Agent 代码：
+```bash
+curl -N http://localhost:8000/api/runs \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "message":"按已审阅的 diff 升级 monitoring 命名空间中的 vm-stack",
+    "mode":"apply",
+    "approved":true,
+    "stream":true
+  }'
+```
+
+未提供 `approved=true` 的 apply 请求返回 HTTP 409。为允许 kubectl 等 CLI 访问集群网络，默认 plan 使用 `workspace-write` 沙箱并由运行时指令禁止变更；需要严格离线文件只读时设置 `CODEX_PLAN_SANDBOX=read-only`。运行时保留用户的 Codex 登录与 provider 配置，项目自身不注册 MCP，并明确要求 Codex 使用 CLI。
+
+## 创建技能
+
+```text
+skills/my-skill/
+├── SKILL.md
+├── scripts/       # 可选：确定性、重复或高风险流程
+└── references/    # 可选：阈值、配置与详细资料
+```
+
+SKILL.md frontmatter 只包含：
 
 ```yaml
-servers:
-  - name: my-custom-mcp
-    url: http://localhost:9090/mcp
-    description: 自定义运维工具
-    enabled: true
-    tags: [custom, ops]
-    trigger_keywords: [自定义, 运维]
+---
+name: my-skill
+description: 说明能力，以及哪些用户请求应触发此技能。
+---
 ```
 
-支持运行时热插拔管理 API：
+新增技能后调用 `POST /api/skills/reload`，无需重启服务。
+
+## 容器部署
 
 ```bash
-# 运行时注册新 MCP
-curl -X POST http://localhost:8000/api/admin/mcp/register \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"my-mcp","url":"http://localhost:9090/mcp"}'
-
-# 查看状态
-curl http://localhost:8000/api/admin/mcp/status
+cd deploy
+docker compose up --build
 ```
 
-## Skills 系统
+运行时镜像内置并校验 Codex、kubectl、Helm 和 Argo CD CLI。Compose 默认挂载工作区、`~/.codex`、`~/.kube` 和只读 `~/.ssh`。生产环境应改用专用服务账号、最小 RBAC、独立 Codex 凭据和受控工作区，避免挂载个人目录。
 
-Skills 是自包含的知识包（Markdown + 脚本 + 参考文档），从文件系统自动发现：
+## 验证
 
-```
-skills/k3s-ops/
-├── SKILL.md              # 指令 + 触发关键词
-├── scripts/
-│   ├── install_k3s_server.sh
-│   ├── install_k3s_agent.sh
-│   ├── k3s_health_check.sh
-│   └── k3s_backup.sh
-└── references/
-    └── k3s_config_options.md
+```bash
+uv run ruff check .
+uv run pytest
+cd portal && npm run typecheck && npm run build
 ```
 
-渐进式加载：**发现**（关键词匹配）→ **激活**（注入 Prompt）→ **执行**（运行脚本）
+## 迁移说明
 
-## 工作流
-
-### ClusterBootstrap — 集群初始化
-
-```
-验证集群 → 部署 ArgoCD → 部署监控栈 → 部署日志栈 → 全局验证
-               ↑              ↑             ↑
-           人工审批        人工审批       人工审批
-```
-
-### K3s 部署 — 通过 SSH 端到端自动化
-
-```
-用户: "在 3 台服务器上部署 K3s 集群"
-  │
-  ├─ linux_get_system_info  →  前置检查
-  ├─ linux_upload_script    →  上传安装脚本
-  ├─ linux_execute_command  →  安装 K3s Server
-  ├─ linux_read_file        →  读取 Node Token
-  ├─ linux_execute_command  →  Worker 节点加入
-  └─ nodes_list + pods_list →  验证集群状态
-```
-
-## 技术栈
-
-| 层级 | 技术 |
-|------|------|
-| Agent 框架 | [Agno](https://docs.agno.com) — AgentOS + Teams + Workflows |
-| 大模型 | Claude（复杂推理）+ DeepSeek（轻量查询） |
-| 工具协议 | [MCP](https://modelcontextprotocol.io) — Model Context Protocol |
-| 前端 | Next.js + [AG-UI](https://docs.ag-ui.com) Protocol |
-| K8s 发行版 | [K3s](https://k3s.io) — 轻量级 Kubernetes |
-| 基础设施即代码 | Helm Charts + ArgoCD GitOps |
-| 监控 | VictoriaMetrics + kube-prometheus-stack |
-| 日志 | VictoriaLogs |
-
-## 许可证
-
-[Apache License 2.0](LICENSE)
+旧 Agno 运行时代码已移除。原 MCP Server 与配置移至 `legacy/`，仅用于迁移参考，不受当前默认测试和部署支持。

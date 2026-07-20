@@ -1,9 +1,9 @@
 ---
 name: logging-ops
 description: |
-  Log operations skill. For VictoriaLogs LogsQL queries, Pod log analysis, error pattern recognition, and log system operations.
-  触发场景：日志查询、日志分析、VictoriaLogs 运维、错误排查、日志模式、fluent-bit 配置。
-allowed-tools: query_pod_logs query_loki_logs analyze_tempo_trace
+  Query and analyze Kubernetes and VictoriaLogs data with kubectl, curl, and LogsQL. Use for Pod logs, error patterns,
+  startup failures, timeouts, VictoriaLogs operations, fluent-bit or Vector collection issues, and trace correlation.
+  适用于日志查询、日志分析、VictoriaLogs 运维、错误排查和日志采集配置。
 ---
 
 # Log Operations Guide
@@ -41,6 +41,8 @@ k8s_cluster:k8s-prod pod:my-app container:sidecar
 ```
 
 ## Log Analysis Workflow
+
+Start with `kubectl logs -n <namespace> <pod> --all-containers --since=1h --timestamps`. Query VictoriaLogs through its documented HTTP endpoint with `curl --get --data-urlencode`; never interpolate untrusted query text into a shell command.
 
 ### 1. Error Log Analysis
 1. Query error/exception logs from the last 1 hour
@@ -84,3 +86,5 @@ k8s_cluster:k8s-prod pod:my-app container:sidecar
 - High CPU: Check for complex regex in transforms
 - Connection drops: Check VictoriaLogs endpoint reachability
 - Data delay: Check batch and buffer configuration
+
+Keep collection config changes in Git, show the diff, and require approval before apply or rollout restart. Redact tokens, authorization headers, connection strings, and application secrets from logs.

@@ -1,10 +1,9 @@
 ---
 name: k8s-diagnostic
 description: |
-  Kubernetes cluster diagnostic skill. For Pod anomaly troubleshooting, node failure diagnosis, resource pressure analysis,
-  CrashLoopBackOff, OOMKilled, Pending, Evicted and similar issue identification.
-  触发场景：Pod 重启、Pod 崩溃、节点 NotReady、资源不足、调度失败、健康检查失败、驱逐。
-allowed-tools: analyze_pod_status get_cluster_metrics get_node_info query_cluster_events query_pod_logs query_prometheus_metric
+  Diagnose Kubernetes clusters with kubectl and native observability CLIs. Use for Pod restarts, CrashLoopBackOff,
+  OOMKilled, Pending, ImagePullBackOff, Evicted, failed probes, node NotReady, scheduling failures, and resource pressure.
+  适用于 Pod 崩溃、节点故障、资源不足、调度失败、健康检查失败和驱逐问题。
 ---
 
 # Kubernetes Diagnostic Guide
@@ -12,16 +11,16 @@ allowed-tools: analyze_pod_status get_cluster_metrics get_node_info query_cluste
 ## Pod Anomaly Diagnosis
 
 ### CrashLoopBackOff
-1. View Pod events: `query_cluster_events(namespace=X)`
-2. View container last exit code and reason: `analyze_pod_status(namespace=X, pod_name=Y)`
-3. View logs before crash: `query_pod_logs(cluster, namespace, pod, keyword="error")`
+1. View Pod events: `kubectl describe pod -n <namespace> <pod>`
+2. View container exit state: `kubectl get pod -n <namespace> <pod> -o jsonpath='{.status.containerStatuses}'`
+3. View previous logs: `kubectl logs -n <namespace> <pod> --all-containers --previous --tail=200`
 4. Common causes:
    - Exit code 137: OOMKilled (out of memory)
    - Exit code 1: Application error
    - Exit code 143: SIGTERM (graceful shutdown)
 
 ### OOMKilled
-1. Confirm memory Limit: `analyze_pod_status`
+1. Confirm memory limits with `kubectl get pod -n <namespace> <pod> -o yaml`
 2. View memory usage trend:
    ```promql
    container_memory_working_set_bytes{pod="X",container="Y"}
@@ -30,7 +29,7 @@ allowed-tools: analyze_pod_status get_cluster_metrics get_node_info query_cluste
 4. Suggestion: Adjust memory limit or optimize application memory usage
 
 ### Pending
-1. View scheduling events: `query_cluster_events(namespace=X, reason="FailedScheduling")`
+1. View scheduling events: `kubectl get events -n <namespace> --field-selector reason=FailedScheduling --sort-by=.lastTimestamp`
 2. Common causes:
    - Insufficient resources: Check node allocatable
    - Node affinity: Check nodeSelector/affinity
@@ -46,8 +45,8 @@ allowed-tools: analyze_pod_status get_cluster_metrics get_node_info query_cluste
 ## Node Diagnosis
 
 ### NotReady
-1. View node status and conditions: `get_node_info(cluster, node_name=X)`
-2. View node events: `query_cluster_events(namespace="", reason="NodeNotReady")`
+1. View node status and conditions: `kubectl describe node <node>`
+2. View node events: `kubectl get events -A --field-selector reason=NodeNotReady --sort-by=.lastTimestamp`
 3. Check resource pressure:
    ```promql
    # Memory pressure
@@ -89,3 +88,5 @@ Pod Anomaly
     ├── Readiness Probe failed → Check probe config
     └── Init not complete → Check initContainers
 ```
+
+Keep diagnosis read-only. State the active context and namespace, preserve command evidence, and separate observed facts from hypotheses. Propose remediation and its rollback before requesting approval to mutate the cluster.

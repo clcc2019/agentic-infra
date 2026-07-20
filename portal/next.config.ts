@@ -1,13 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: process.cwd(),
   async rewrites() {
-    return [
-      {
-        source: "/api/agent/:path*",
-        destination: `${process.env.NEXT_PUBLIC_AGENT_OS_URL || "http://localhost:8000"}/:path*`,
-      },
-    ];
+    const apiUrl = process.env.AGENTIC_INFRA_API_URL || "http://localhost:8000";
+    return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
   },
 };
 

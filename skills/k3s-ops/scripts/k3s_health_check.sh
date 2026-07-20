@@ -31,7 +31,7 @@ k3s kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{range
 
 echo ""
 echo "=== Certificate Expiration ==="
-for cert in /var/lib/rancher/k3s/server/tls/*.crt 2>/dev/null; do
+for cert in /var/lib/rancher/k3s/server/tls/*.crt; do
     [ -f "$cert" ] || continue
     expiry=$(openssl x509 -in "$cert" -noout -enddate 2>/dev/null | cut -d= -f2)
     name=$(basename "$cert")

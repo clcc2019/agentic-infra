@@ -1,15 +1,16 @@
 ---
 name: monitoring-ops
 description: |
-  Monitoring operations skill. For VictoriaMetrics metric queries, Prometheus PromQL analysis, AlertManager alert management,
-  cluster health assessment, resource usage analysis, and performance bottleneck identification.
-  触发场景：指标查询、告警分析、集群巡检、资源使用率、性能问题、容量规划。
-allowed-tools: query_prometheus_metric get_alerts get_cluster_metrics get_node_info get_k8s_components_status
+  Operate Prometheus-compatible monitoring with kubectl, curl, PromQL, and VictoriaMetrics CLI/API endpoints.
+  Use for metrics, active alerts, cluster health checks, resource utilization, performance bottlenecks, SLOs, and capacity planning.
+  适用于指标查询、告警分析、集群巡检、资源使用率、性能问题和容量规划。
 ---
 
 # Monitoring Operations Guide
 
 ## Cluster Health Check Flow
+
+Confirm the kubectl context, discover the in-cluster or configured query endpoint, then use `curl --get --data-urlencode 'query=<promql>' <endpoint>/api/v1/query`. Prefer bounded time ranges and record the query and timestamp with each conclusion.
 
 ### 1. Cluster Overview
 ```promql
@@ -92,3 +93,5 @@ predict_linear(node_cpu_seconds_total{mode="idle"}[7d], 30*24*3600)
 # Disk usage trend forecast
 predict_linear(node_filesystem_avail_bytes[7d], 30*24*3600)
 ```
+
+Keep alert-rule changes in Git, validate them with `promtool check rules`, show the diff, and require approval before apply or reload.

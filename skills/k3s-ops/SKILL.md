@@ -1,11 +1,9 @@
 ---
 name: k3s-ops
 description: |
-  K3s lightweight Kubernetes cluster deployment and operations skill. Supports automatic K3s cluster deployment (Server + Agent nodes),
-  cluster upgrade, certificate management, backup restore, troubleshooting, and daily maintenance.
-  触发场景：K3s 安装、K3s 部署、K3s 升级、K3s 维护、K3s 故障、轻量集群、边缘集群、
-  集群初始化、k3s server、k3s agent、集群搭建、节点加入。
-allowed-tools: linux_execute_command linux_get_system_info linux_get_service_status linux_service_control linux_upload_script linux_write_file linux_read_file pods_list nodes_list events_list
+  Deploy and operate K3s through ssh, systemctl, journalctl, k3s, and bundled scripts. Use for K3s server or agent
+  installation, node join, HA bootstrap, upgrade, certificates, backup, restore, troubleshooting, lightweight or edge clusters.
+  适用于 K3s 安装、部署、升级、维护、故障处理、集群初始化、节点加入和边缘集群。
 ---
 
 # K3s Cluster Deployment and Operations Guide
@@ -15,14 +13,14 @@ allowed-tools: linux_execute_command linux_get_system_info linux_get_service_sta
 ## I. Automated K3s Cluster Deployment
 
 ### Prerequisites
-- Target host has SSH access configured (via Linux MCP)
+- Target host has SSH access configured and host keys have been verified
 - System requirements: Linux 64-bit (recommended Ubuntu 20.04+/CentOS 7+/RHEL 8+)
 - Minimum 512MB RAM (Server), recommended 2GB+
 - Network connectivity, Server node exposes port 6443
 
 ### Step 1: Environment Check
 
-Use `linux_get_system_info(host)` to verify:
+Use `ssh <host> -- <command>` or the bundled health-check scripts to verify:
 - OS and kernel version
 - CPU/memory resources meet minimum requirements
 - Network connectivity (ping between nodes)
@@ -41,7 +39,7 @@ systemctl status firewalld 2>/dev/null || ufw status 2>/dev/null
 
 ### Step 2: Deploy K3s Server (Master Node)
 
-Use `linux_execute_command` or `linux_upload_script` to run the install script:
+Inspect and upload `scripts/install_k3s_server.sh`, then run it over SSH after explicit approval:
 
 ```bash
 # Install K3s Server
@@ -197,9 +195,16 @@ systemctl restart k3s
    - Certificate expired
 
 ### Pod Issues
-1. Use K8s MCP: `pods_list(namespace="all")`
-2. View events: `events_list(namespace="all")`
-3. View logs: `pods_logs(namespace, name)`
+1. List workloads: `k3s kubectl get pods -A -o wide`
+2. View recent events: `k3s kubectl get events -A --sort-by=.lastTimestamp`
+3. View logs: `k3s kubectl logs -n <namespace> <pod> --all-containers --tail=200`
+
+## Safety
+
+- Run system and connectivity checks before installation or upgrade.
+- Require explicit approval before install, upgrade, restart, restore, uninstall, firewall changes, or node removal.
+- Back up embedded etcd before upgrades and restores; never print the node token.
+- Use explicit SSH hosts. Do not disable host-key verification.
 
 ### Network Issues
 ```bash

@@ -21,8 +21,8 @@ spec:
           ports:
             - containerPort: 3000
           env:
-            - name: NEXT_PUBLIC_AGENT_OS_URL
-              value: "http://agent-os:8000"
+            - name: AGENTIC_INFRA_API_URL
+              value: "http://agentic-infra:8000"
           resources:
             requests:
               cpu: 100m
@@ -73,6 +73,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: agent-os
+                name: agentic-infra
                 port:
                   number: 8000

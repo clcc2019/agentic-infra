@@ -5,17 +5,15 @@ import { ChatMessage } from "./ChatMessage";
 import { ChatInput } from "./ChatInput";
 import type { AgentMessage } from "@/lib/agui-client";
 
-const AGENT_OS_URL = process.env.NEXT_PUBLIC_AGENT_OS_URL || "http://localhost:8000";
-
 interface ChatPanelProps {
   activeTarget: string;
   targetName: string;
 }
 
-export function ChatPanel({ activeTarget, targetName }: ChatPanelProps) {
+export function ChatPanel({ targetName }: ChatPanelProps) {
   const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
-  const [sessionId] = useState(() => crypto.randomUUID());
+  const [sessionId, setSessionId] = useState<string>();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -45,10 +43,7 @@ export function ChatPanel({ activeTarget, targetName }: ChatPanelProps) {
       setMessages((prev) => [...prev, assistantMsg]);
 
       try {
-        const isTeam = activeTarget.endsWith("-team");
-        const endpoint = isTeam ? "teams" : "agents";
-
-        const response = await fetch(`${AGENT_OS_URL}/${endpoint}/${activeTarget}/runs`, {
+        const response = await fetch("/api/runs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -81,6 +76,9 @@ export function ChatPanel({ activeTarget, targetName }: ChatPanelProps) {
                 if (data === "[DONE]") continue;
                 try {
                   const event = JSON.parse(data);
+                  if (event.session_id) {
+                    setSessionId(event.session_id);
+                  }
                   if (event.content) {
                     setMessages((prev) => {
                       const updated = [...prev];
@@ -103,7 +101,7 @@ export function ChatPanel({ activeTarget, targetName }: ChatPanelProps) {
           const updated = [...prev];
           const last = updated[updated.length - 1];
           if (last.role === "assistant") {
-            last.content = `[Connection error] ${error instanceof Error ? error.message : `Please check if AgentOS is running at ${AGENT_OS_URL}`}`;
+            last.content = `[Connection error] ${error instanceof Error ? error.message : "Please check if the Codex runtime is running"}`;
           }
           return updated;
         });
@@ -111,7 +109,7 @@ export function ChatPanel({ activeTarget, targetName }: ChatPanelProps) {
         setIsStreaming(false);
       }
     },
-    [activeTarget, targetName, sessionId],
+    [targetName, sessionId],
   );
 
   return (
@@ -120,7 +118,7 @@ export function ChatPanel({ activeTarget, targetName }: ChatPanelProps) {
       <div className="flex items-center gap-3 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-6 py-3">
         <div className="h-2.5 w-2.5 rounded-full bg-[var(--success)]" />
         <h2 className="text-sm font-semibold">{targetName}</h2>
-        <span className="text-xs text-[var(--text-muted)]">Session: {sessionId.slice(0, 8)}</span>
+        <span className="text-xs text-[var(--text-muted)]">Session: {sessionId?.slice(0, 8) || "new"}</span>
       </div>
 
       {/* Messages */}

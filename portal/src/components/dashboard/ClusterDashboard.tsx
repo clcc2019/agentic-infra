@@ -1,152 +1,110 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-const AGENT_OS_URL = process.env.NEXT_PUBLIC_AGENT_OS_URL || "http://localhost:8000";
+interface RuntimeStatus {
+  status: "ok" | "degraded";
+  codex_available: boolean;
+  skills: number;
+}
 
-interface ClusterStatus {
+interface SkillInfo {
   name: string;
-  status: "healthy" | "warning" | "critical" | "unknown";
-  nodes: { total: number; ready: number };
-  pods: { total: number; running: number; pending: number; failed: number };
-  cpu: { used: number; total: number };
-  memory: { used: number; total: number };
+  description: string;
+  has_scripts: boolean;
+  has_references: boolean;
 }
 
-interface ComponentStatus {
-  name: string;
-  namespace: string;
-  status: "running" | "degraded" | "stopped" | "unknown";
-  replicas: string;
+interface SkillsStatus {
+  total: number;
+  skills: SkillInfo[];
 }
 
-const MOCK_CLUSTER: ClusterStatus = {
-  name: "k8s-prod",
-  status: "healthy",
-  nodes: { total: 6, ready: 6 },
-  pods: { total: 142, running: 138, pending: 2, failed: 2 },
-  cpu: { used: 45, total: 100 },
-  memory: { used: 62, total: 100 },
-};
+export function ClusterDashboard() {
+  const [runtime, setRuntime] = useState<RuntimeStatus>();
+  const [skills, setSkills] = useState<SkillsStatus>();
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
-const MOCK_COMPONENTS: ComponentStatus[] = [
-  { name: "ArgoCD", namespace: "argocd", status: "running", replicas: "3/3" },
-  { name: "VictoriaMetrics", namespace: "monitoring", status: "running", replicas: "1/1" },
-  { name: "VMAgent", namespace: "monitoring", status: "running", replicas: "2/2" },
-  { name: "kube-prometheus", namespace: "monitoring", status: "running", replicas: "1/1" },
-  { name: "VictoriaLogs", namespace: "logging", status: "running", replicas: "1/1" },
-  { name: "Grafana", namespace: "monitoring", status: "running", replicas: "1/1" },
-];
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [runtimeResponse, skillsResponse] = await Promise.all([
+        fetch("/api/status", { cache: "no-store" }),
+        fetch("/api/skills/status", { cache: "no-store" }),
+      ]);
+      if (!runtimeResponse.ok || !skillsResponse.ok) {
+        throw new Error(`Runtime returned ${runtimeResponse.status}/${skillsResponse.status}`);
+      }
+      setRuntime(await runtimeResponse.json());
+      setSkills(await skillsResponse.json());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to load runtime status");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-function StatusBadge({ status }: { status: string }) {
-  const colors: Record<string, string> = {
-    healthy: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-    running: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-    warning: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    degraded: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    critical: "bg-red-500/10 text-red-400 border-red-500/20",
-    stopped: "bg-red-500/10 text-red-400 border-red-500/20",
-    unknown: "bg-gray-500/10 text-gray-400 border-gray-500/20",
-  };
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-medium ${colors[status] || colors.unknown}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      {status}
-    </span>
-  );
-}
-
-function MetricCard({ label, value, total, unit }: { label: string; value: number; total: number; unit: string }) {
-  const pct = Math.round((value / total) * 100);
-  const color = pct > 80 ? "bg-red-500" : pct > 60 ? "bg-amber-500" : "bg-emerald-500";
-  return (
-    <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] p-4">
-      <div className="mb-2 text-xs text-[var(--text-muted)]">{label}</div>
-      <div className="mb-1 text-2xl font-bold">{pct}<span className="text-sm font-normal text-[var(--text-muted)]">%</span></div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-primary)]">
-        <div className={`h-full rounded-full ${color} transition-all`} style={{ width: `${pct}%` }} />
+    <div className="h-full overflow-y-auto p-6">
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-bold">Codex Runtime & Skills</h2>
+          <p className="text-xs text-[var(--text-muted)]">The runtime discovers skills; Codex invokes native CLIs directly.</p>
+        </div>
+        <button
+          onClick={() => void refresh()}
+          disabled={loading}
+          className="rounded-lg border border-[var(--border-primary)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+        >
+          {loading ? "Refreshing..." : "Refresh"}
+        </button>
       </div>
-      <div className="mt-1 text-[10px] text-[var(--text-muted)]">{value}{unit} / {total}{unit}</div>
+
+      {error && <div className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">{error}</div>}
+
+      <div className="mb-6 grid grid-cols-3 gap-4">
+        <StatusCard label="Runtime" value={runtime?.status || "unknown"} healthy={runtime?.status === "ok"} />
+        <StatusCard label="Codex CLI" value={runtime?.codex_available ? "available" : "missing"} healthy={runtime?.codex_available === true} />
+        <StatusCard label="Skills" value={String(runtime?.skills ?? 0)} healthy={(runtime?.skills ?? 0) > 0} />
+      </div>
+
+      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]">
+        <div className="border-b border-[var(--border-primary)] px-5 py-3">
+          <h3 className="text-sm font-semibold">Discovered Skills</h3>
+        </div>
+        <div className="divide-y divide-[var(--border-primary)]">
+          {skills?.skills.map((skill) => (
+            <div key={skill.name} className="flex items-start justify-between gap-6 px-5 py-4">
+              <div>
+                <div className="font-mono text-sm font-medium text-[var(--accent)]">${skill.name}</div>
+                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--text-muted)]">{skill.description}</p>
+              </div>
+              <div className="flex shrink-0 gap-2 text-[10px]">
+                {skill.has_scripts && <span className="rounded bg-blue-500/10 px-2 py-1 text-blue-400">scripts</span>}
+                {skill.has_references && <span className="rounded bg-purple-500/10 px-2 py-1 text-purple-400">references</span>}
+              </div>
+            </div>
+          ))}
+          {!loading && !skills?.skills.length && <div className="px-5 py-8 text-center text-xs text-[var(--text-muted)]">No skills discovered.</div>}
+        </div>
+      </div>
     </div>
   );
 }
 
-export function ClusterDashboard() {
-  const [cluster] = useState<ClusterStatus>(MOCK_CLUSTER);
-  const [components] = useState<ComponentStatus[]>(MOCK_COMPONENTS);
-  const [lastRefresh, setLastRefresh] = useState(new Date());
-
-  const refresh = useCallback(() => {
-    setLastRefresh(new Date());
-  }, []);
-
+function StatusCard({ label, value, healthy }: { label: string; value: string; healthy: boolean }) {
   return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-bold">Cluster Dashboard</h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Last update: {lastRefresh.toLocaleTimeString("en-US")}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <StatusBadge status={cluster.status} />
-          <button
-            onClick={refresh}
-            className="rounded-lg border border-[var(--border-primary)] px-3 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)]"
-          >
-            Refresh
-          </button>
-        </div>
-      </div>
-
-      {/* Metrics grid */}
-      <div className="mb-6 grid grid-cols-4 gap-4">
-        <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] p-4">
-          <div className="mb-2 text-xs text-[var(--text-muted)]">Nodes</div>
-          <div className="text-2xl font-bold">
-            {cluster.nodes.ready}<span className="text-sm font-normal text-[var(--text-muted)]">/{cluster.nodes.total}</span>
-          </div>
-          <div className="text-[10px] text-emerald-400">All Ready</div>
-        </div>
-        <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] p-4">
-          <div className="mb-2 text-xs text-[var(--text-muted)]">Pods</div>
-          <div className="text-2xl font-bold">{cluster.pods.running}</div>
-          <div className="flex gap-2 text-[10px]">
-            <span className="text-amber-400">{cluster.pods.pending} Pending</span>
-            <span className="text-red-400">{cluster.pods.failed} Failed</span>
-          </div>
-        </div>
-        <MetricCard label="CPU Usage" value={cluster.cpu.used} total={cluster.cpu.total} unit="C" />
-        <MetricCard label="Memory Usage" value={cluster.memory.used} total={cluster.memory.total} unit="GB" />
-      </div>
-
-      {/* Component status */}
-      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]">
-        <div className="border-b border-[var(--border-primary)] px-5 py-3">
-          <h3 className="text-sm font-semibold">Infrastructure Components</h3>
-        </div>
-        <table className="w-full">
-          <thead>
-            <tr className="border-b border-[var(--border-primary)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-              <th className="px-5 py-2.5 text-left font-medium">Component</th>
-              <th className="px-5 py-2.5 text-left font-medium">Namespace</th>
-              <th className="px-5 py-2.5 text-left font-medium">Status</th>
-              <th className="px-5 py-2.5 text-left font-medium">Replicas</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--border-primary)]">
-            {components.map((comp) => (
-              <tr key={comp.name} className="text-sm transition-colors hover:bg-[var(--bg-hover)]">
-                <td className="px-5 py-3 font-medium">{comp.name}</td>
-                <td className="px-5 py-3 font-mono text-xs text-[var(--text-secondary)]">{comp.namespace}</td>
-                <td className="px-5 py-3"><StatusBadge status={comp.status} /></td>
-                <td className="px-5 py-3 text-xs text-[var(--text-secondary)]">{comp.replicas}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4">
+      <div className="text-xs text-[var(--text-muted)]">{label}</div>
+      <div className="mt-2 flex items-center gap-2">
+        <span className={`h-2 w-2 rounded-full ${healthy ? "bg-emerald-400" : "bg-amber-400"}`} />
+        <span className="text-lg font-semibold capitalize">{value}</span>
       </div>
     </div>
   );

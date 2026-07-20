@@ -17,7 +17,6 @@ const STEPS: WizardStep[] = [
 
 interface ClusterConfig {
   name: string;
-  kubeconfig: string;
   context: string;
 }
 
@@ -33,8 +32,6 @@ interface SizingProfile {
   storageClass: string;
 }
 
-const AGENT_OS_URL = process.env.NEXT_PUBLIC_AGENT_OS_URL || "http://localhost:8000";
-
 export function ClusterWizard() {
   const [currentStep, setCurrentStep] = useState(0);
   const [deploying, setDeploying] = useState(false);
@@ -42,7 +39,6 @@ export function ClusterWizard() {
 
   const [clusterConfig, setClusterConfig] = useState<ClusterConfig>({
     name: "",
-    kubeconfig: "",
     context: "",
   });
 
@@ -60,7 +56,7 @@ export function ClusterWizard() {
 
   const handleDeploy = useCallback(async () => {
     setDeploying(true);
-    setDeployLog(["Connecting to AgentOS..."]);
+    setDeployLog(["Connecting to Codex runtime..."]);
 
     const selectedComponents = Object.entries(components)
       .filter(([, v]) => v)
@@ -68,18 +64,18 @@ export function ClusterWizard() {
 
     const deployRequest = `Please execute cluster initialization deployment:
 Cluster name: ${clusterConfig.name}
-Cluster context: ${clusterConfig.context || "default"}
+Cluster context: ${clusterConfig.context || "resolve with kubectl config current-context before acting"}
 Components to deploy: ${selectedComponents.join(", ")}
 Sizing profile: ${sizing.profile}
 StorageClass: ${sizing.storageClass || "default"}
 
-Please deploy all selected components following the ClusterBootstrap workflow.`;
+Use the infra-deploy-guide skill. Inspect and diff first, then deploy only the selected components.`;
 
     try {
-      const response = await fetch(`${AGENT_OS_URL}/workflows/ClusterBootstrap/runs`, {
+      const response = await fetch("/api/runs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: deployRequest, stream: true }),
+        body: JSON.stringify({ message: deployRequest, stream: true, mode: "apply", approved: true }),
       });
 
       if (!response.ok) throw new Error(`Deployment request failed: ${response.status}`);
@@ -181,16 +177,6 @@ Please deploy all selected components following the ClusterBootstrap workflow.`;
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Kubeconfig Content</label>
-              <textarea
-                value={clusterConfig.kubeconfig}
-                onChange={(e) => setClusterConfig({ ...clusterConfig, kubeconfig: e.target.value })}
-                placeholder="Paste kubeconfig YAML content..."
-                rows={6}
-                className="w-full resize-none rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-3 py-2.5 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-              />
-            </div>
-            <div>
               <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Context (optional)</label>
               <input
                 type="text"
@@ -199,6 +185,9 @@ Please deploy all selected components following the ClusterBootstrap workflow.`;
                 placeholder="Uses current-context by default"
                 className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
               />
+              <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                The runtime uses its configured KUBECONFIG; credentials are never sent through chat.
+              </p>
             </div>
           </div>
         )}

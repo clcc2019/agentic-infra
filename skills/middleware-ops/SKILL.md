@@ -1,10 +1,9 @@
 ---
 name: middleware-ops
 description: |
-  Middleware deployment and operations skill. For Helm deployment, status monitoring, performance tuning, and troubleshooting
-  of Redis, MySQL, Kafka, PostgreSQL and other middlewares.
-  触发场景：中间件部署、Redis 运维、MySQL 运维、Kafka 运维、数据库状态、缓存问题。
-allowed-tools: helm_deploy helm_upgrade helm_status helm_get_values kubectl_get kubectl_describe get_database_status query_prometheus_metric
+  Deploy and operate Redis, MySQL, Kafka, PostgreSQL and other middleware with Helm, kubectl, and vendor CLIs.
+  Use for installation, upgrades, status checks, scaling, performance tuning, backup planning, database or cache incidents.
+  适用于中间件部署、Redis/MySQL/Kafka 运维、数据库状态、缓存问题和性能排查。
 ---
 
 # Middleware Deployment and Operations Guide
@@ -126,3 +125,10 @@ sum(rate(kafka_server_brokertopicmetrics_messagesin_total[5m])) by (topic)
 4. Check if connections at limit
 5. Check if storage full
 6. Check network policies blocking
+
+## Safety
+
+- Render and diff Helm changes before upgrade; pin chart versions.
+- Require approval before install, upgrade, rollback, scale, failover, restore, or delete.
+- Back up stateful data and document rollback before risky changes.
+- Retrieve credentials from Kubernetes Secrets only when required and never print them.
